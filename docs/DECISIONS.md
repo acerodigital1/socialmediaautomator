@@ -72,6 +72,6 @@ Deepak asked me to decide the open questions (§19) and risks myself, except Sup
 
 **D24: npm** is the package manager (pnpm is installed too, but npm is the default on Vercel and needs no extra setup).
 
-**D25: Supabase's built-in email isn't usable for real logins.** On the live project it accepted the first email, which never arrived, then returned `429 over_email_send_rate_limit`. Custom SMTP is now needed **before** approvers are invited (moved forward from Phase 7). Until then, `npm run login-link` (dev only, localhost only) prints a one-time `/auth/confirm` link using the admin API, without sending email.
+**D25: Supabase's built-in email isn't usable for real logins. RESOLVED 2026-11-27: Google Workspace SMTP is live and a branded login email was received and used.** On the live project it accepted the first email, which never arrived, then returned `429 over_email_send_rate_limit`. Custom SMTP is now needed **before** approvers are invited (moved forward from Phase 7). Until then, `npm run login-link` (dev only, localhost only) prints a one-time `/auth/confirm` link using the admin API, without sending email.
 
 **D26: `SUPABASE_DB_URL` uses the IPv4 session pooler** (`aws-1-us-east-1.pooler.supabase.com:5432`, user `postgres.<ref>`). The project's direct host (`db.<ref>.supabase.co`) has only an IPv6 address, and this machine has no IPv6 route.
