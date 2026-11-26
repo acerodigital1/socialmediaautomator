@@ -71,3 +71,7 @@ Deepak asked me to decide the open questions (§19) and risks myself, except Sup
 **D23: Seed placeholders.** `atp` is seeded with the brand colours from §9.1's sample template, ten plumbing services, a placeholder phone and website, and **placeholder cities**. All of these must be replaced with real data (admin UI in Phase 7, or SQL). The team PIN isn't seeded; it gets set in Phase 3.
 
 **D24: npm** is the package manager (pnpm is installed too, but npm is the default on Vercel and needs no extra setup).
+
+**D25: Supabase's built-in email isn't usable for real logins.** On the live project it accepted the first email, which never arrived, then returned `429 over_email_send_rate_limit`. Custom SMTP is now needed **before** approvers are invited (moved forward from Phase 7). Until then, `npm run login-link` (dev only, localhost only) prints a one-time `/auth/confirm` link using the admin API, without sending email.
+
+**D26: `SUPABASE_DB_URL` uses the IPv4 session pooler** (`aws-1-us-east-1.pooler.supabase.com:5432`, user `postgres.<ref>`). The project's direct host (`db.<ref>.supabase.co`) has only an IPv6 address, and this machine has no IPv6 route.

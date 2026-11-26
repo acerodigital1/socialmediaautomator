@@ -53,12 +53,14 @@ export async function sendMagicLink(_prev: LoginState, formData: FormData): Prom
   });
 
   if (error) {
+    // Logged server-side only (no email address) so delivery problems can be diagnosed.
+    console.error("[login] signInWithOtp failed", { status: error.status, code: error.code });
     // Unknown emails get the same answer as known ones, so this form can't be used to find
     // out who has access. Rate limits and outages are worth telling the user about.
     if (error.status === 429) {
       return {
         status: "error",
-        message: "Too many login emails were requested. Wait a minute, then try again.",
+        message: "Too many login emails were requested. Wait a few minutes, then try again.",
       };
     }
     if (error.status && error.status >= 500) {

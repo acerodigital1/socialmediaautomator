@@ -17,6 +17,7 @@ Stack: Next.js 16 (App Router, TypeScript strict), Tailwind 4, Supabase (Postgre
 | `npm test` | Vitest: unit tests plus DB tests (migrations, RPCs and RLS in in-memory Postgres; no Docker) |
 | `npm run build` | Production build |
 | `npm run db:push` | Apply `supabase/migrations` and `supabase/seed.sql` to the Supabase project in `SUPABASE_DB_URL` |
+| `npm run login-link -- you@x.com /admin` | Dev only: prints a one-time login link without sending email (for when Supabase's built-in email is rate-limited) |
 
 ## First-time setup
 
