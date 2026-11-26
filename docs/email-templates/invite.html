@@ -1,0 +1,12 @@
+<!-- Supabase → Authentication → Emails → Templates → "Invite user"
+     Subject: You're invited to approve posts on Acero Posts -->
+<div style="font-family: Arial, Helvetica, sans-serif; max-width: 480px; margin: 0 auto; padding: 24px; color: #111;">
+  <p style="font-size: 13px; font-weight: bold; letter-spacing: 1px; color: #666; margin: 0 0 16px;">ACERO POSTS</p>
+  <h1 style="font-size: 22px; margin: 0 0 12px;">You're invited</h1>
+  <p style="font-size: 16px; line-height: 1.5; margin: 0 0 24px;">Acero Digital has invited you to review and approve your business's social media posts. Tap the button to accept and log in.</p>
+  <p style="margin: 0 0 24px;">
+    <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite"
+       style="display: inline-block; background: #111; color: #fff; text-decoration: none; font-weight: bold; font-size: 16px; padding: 14px 24px; border-radius: 8px;">Accept invite</a>
+  </p>
+  <p style="font-size: 14px; line-height: 1.5; color: #555; margin: 0;">This link works once and expires after a while. If it has expired, ask your Acero Digital contact for a new invite.</p>
+</div>

@@ -75,7 +75,7 @@ In the dashboard, under Authentication:
    ```
 
    Change the **Invite user** template the same way, using `type=invite`.
-3. **Custom SMTP:** Supabase's built-in email is limited to a few emails per hour. Before real use, set up SMTP under Authentication → Emails → SMTP Settings. A full guide comes in Phase 7.
+3. **Custom SMTP:** required before real use. Follow [`docs/SMTP_SETUP.md`](docs/SMTP_SETUP.md) (Google Workspace app password, rate limit, branded templates).
 
 ### 5. Log in as admin
 

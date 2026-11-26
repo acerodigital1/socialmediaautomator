@@ -13,7 +13,7 @@ Deepak asked me to decide the open questions (§19) and risks myself, except Sup
 | D3 | Home-screen app name (§19.2) | A **dynamic manifest per slug** (Phase 5): the client's name under `/c/[slug]` and `/t/[slug]`, and **"Acero Posts"** everywhere else. "Acero Posts" is a placeholder name. |
 | D4 | Tech PIN (§19.3) | **One PIN per client team** (the brief's default). Techs pick their name, then enter the team PIN. |
 | D5 | Caption editing (§19.4) | **Yes.** Approvers can edit the caption text only, when approving. `decide_post` takes an optional `p_caption`, and the edit is appended to `history` as `{kind:"caption_edit", before, after, edited_by, ...}`. |
-| D6 | Login email branding (§19.5) | Decided in Phase 7 with the SMTP setup. Until then Supabase's default sender is used (heavily rate-limited). |
+| D6 | Login email branding (§19.5) | **Google Workspace SMTP**, sender `Acero Posts <team1@acerodigital.ai>`, with branded templates that use the `/auth/confirm` token-hash link. Setup guide: `docs/SMTP_SETUP.md`. (Chosen by Deepak.) |
 
 ## Phase 1: foundation
 
