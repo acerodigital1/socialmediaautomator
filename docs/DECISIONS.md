@@ -1,0 +1,73 @@
+# Decisions
+
+Non-obvious choices, newest phase last. The brief (`SOCIAL_AUTOPILOT_BRIEF.md`) is the source of truth; anything here that departs from it says so.
+
+## Phase 0: kickoff answers
+
+Deepak asked me to decide the open questions (§19) and risks myself, except Supabase credentials, which Deepak will supply. These are the defaults I chose; any of them can be changed.
+
+| # | Question | Decision |
+|---|---|---|
+| D1 | Agency name | The product belongs to **Acero Digital**, not Nomatic AI. The brief has been updated. |
+| D2 | Production domain (§19.1) | Not chosen yet. Everything reads `NEXT_PUBLIC_APP_URL`, so the domain is one env change. |
+| D3 | Home-screen app name (§19.2) | A **dynamic manifest per slug** (Phase 5): the client's name under `/c/[slug]` and `/t/[slug]`, and **"Acero Posts"** everywhere else. "Acero Posts" is a placeholder name. |
+| D4 | Tech PIN (§19.3) | **One PIN per client team** (the brief's default). Techs pick their name, then enter the team PIN. |
+| D5 | Caption editing (§19.4) | **Yes.** Approvers can edit the caption text only, when approving. `decide_post` takes an optional `p_caption`, and the edit is appended to `history` as `{kind:"caption_edit", before, after, edited_by, ...}`. |
+| D6 | Login email branding (§19.5) | Decided in Phase 7 with the SMTP setup. Until then Supabase's default sender is used (heavily rate-limited). |
+
+## Phase 1: foundation
+
+**D7: Next.js 16.4 with Cache Components switched off.** `create-next-app@latest` enables `cacheComponents` and `partialPrefetching`. Nearly every screen here is per-user and per-request (sessions, live queues), so static shells gain little, and Cache Components would force Suspense boundaries around every session read. I removed both flags. Next 16 renames `middleware.ts` to `proxy.ts`; ours only refreshes the Supabase session cookie.
+
+**D8: DB tests run on PGlite, not Docker.** Docker isn't installed, and the brief allows "a local Supabase or pg test container". `tests/db/harness.ts` boots an in-memory Postgres 17 (PGlite) and loads `tests/db/supabase-stub.sql`, which provides what Supabase normally does: `anon`, `authenticated` and `service_role` roles (with BYPASSRLS), `auth.uid()`/`auth.jwt()`, `auth.users`, `storage.buckets`, and Supabase's default grants. Then it runs the real migrations and seed. Tests switch role with `SET LOCAL ROLE` and JWT claims, the way PostgREST does, so RLS and grants are exercised for real.
+- *Limitation:* PGlite has one connection, so true concurrency (two n8n runs at the same moment) isn't tested. The functions rely on row locks (`FOR UPDATE`), an advisory lock in `claim_next_posts`, and `SKIP LOCKED`, which are standard Postgres behaviour.
+
+**D9: `tech_pin_hash` lives in `client_secrets`, not `clients`.** This departs from §5.1. Approvers can read their `clients` row, and a bcrypt hash of a 4–6 digit PIN can be brute-forced offline in seconds. `client_secrets` is service-role only. The hash is bcrypt via `bcryptjs` (pure JS, so there's no native argon2 build to fail on Vercel).
+
+**D10: Meta page token stored as plain text in `client_secrets`.** §5.1 allows this when Vault isn't used. n8n reads `client_secrets` directly with the service role (§11.1), and pgsodium/Vault would force n8n to call a decrypt function. The protection: RLS on with no policies, all grants revoked from `anon`/`authenticated`, and the token never leaves the server. Supabase also encrypts the disk at rest. This can be revisited later.
+
+**D11: Browser roles never write tables.** `authenticated` has only SELECT (plus DELETE on its own push subscriptions); `anon` has nothing. Writes go through server routes using the service role after an auth check, or through the RPCs. That includes platform-admin writes, so the RLS policies only need to describe reads.
+
+**D12: RPC conventions (the contract n8n relies on; documented again in HANDOFF.md).**
+- **Errors:** every raised error starts with a stable code: `post_not_found`, `invalid_state`, `copy_missing`, `design_missing`, `forbidden`, `invalid_decision`, `invalid_input`, `not_authenticated`, `client_not_found`.
+- **Same target state:** calling a transition when the post is already there returns the row unchanged, with no event. Calling it from an incompatible state raises `invalid_state`.
+- **`mark_publishing`** returns `setof posts`: 1 row means this caller owns the publish step, 0 rows means another run already started it. This prevents double-posting to Facebook when the webhook and the sweeper race.
+- **Actor:** every service RPC takes an optional last argument `p_actor` (default `'n8n'`, or `'system'` for `mark_rendered`), which lands in `post_events.actor`. Allowed values are `tech:<uuid>`, `user:<uuid>`, `n8n`, `system` and `mock`.
+- **`mark_posted`** gains an optional `p_error` for partial failures (§6: "posted" with a warning chip). The brief's 5-argument call still works.
+
+**D13: `decide_post` uses `auth.uid()` for logged-in callers and ignores `p_user`.** That way nobody can approve as someone else. Only the service role (which has no JWT subject) may pass `p_user`, and membership is still checked. Execution is granted to `authenticated` and `service_role` only.
+
+**D14: Rejection clears the copy and design.** On reject #1, the current version is copied into `history`, then `headline`/`badge`/`caption`/`hashtags`/`alt_text`/`design_*` are set to null. §11.4's sweeper picks up "generating posts that have no copy yet", so a regenerating post must have no copy. `decided_by` and `decided_at` record the most recent decision, which powers "Already rejected by Mike".
+
+**D15: Extra RPCs not in §5.3.**
+- `create_post`: the tech upload path, so the `queued` event is written in the same transaction.
+- `mark_reminded`: returns 0 or 1 rows, like `mark_publishing`, so a reminder is sent once.
+- `rate_limit_hit`: see D16.
+- Admin actions `retry_post`, `requeue_post` and `force_scrap`:
+  - **`retry_post`** reads the latest `failed` event's `from_status`. A publish failure goes back to `publishing` with the approved copy kept. A generation failure goes back to `generating` with the same attempt and the copy cleared. It returns `{action: "publish" | "regenerate"}`, and the app then sends n8n the `retry` event.
+  - **`requeue_post`** starts over at attempt 0 and keeps `history`.
+  - **`force_scrap`** refuses `publishing` and `posted` posts.
+
+**D16: Rate limits are stored in Postgres** (`rate_limits` table plus `rate_limit_hit(key, max, window_seconds)`). In-memory counters don't work across Vercel instances, and Upstash/Redis would add to the stack (§3).
+
+**D17: `post_events` changes from §5.1.**
+- `post_id` is nullable, so client-level events (e.g. `dispatch_failed` for `sync_platforms`) can be logged.
+- A `seq` identity column provides a guaranteed order, because several events written in one transaction share a timestamp. `created_at` uses `clock_timestamp()`.
+- UPDATE is blocked by a trigger; rows are removed only by cascade.
+
+**D18: The `members` unique key uses `NULLS NOT DISTINCT`**, so a person can't be added as a platform admin (client_id null) twice. A CHECK constraint makes "client_id null" mean "admin role".
+
+**D19: Magic links work across devices.** Supabase's default email template uses the PKCE flow, which fails when someone asks for a link on a laptop and opens it on a phone, or inside the Gmail app's browser. Both are common for approvers.
+- `/auth/callback` handles the default PKCE link.
+- `/auth/confirm` handles token-hash links: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/`.
+- The README explains how to switch the email templates to the token-hash link (recommended).
+
+**D20: Only bootstrap admins can sign themselves up.** `signInWithOtp` is called with `shouldCreateUser` set to true only for `ADMIN_EMAILS`. Approvers get accounts through admin invites (Phase 7). The login form gives every email the same "check your email" answer, so it can't be used to find out who has access.
+
+**D21: Supabase keys.** Both the legacy `anon`/`service_role` JWT keys and the new `sb_publishable_…`/`sb_secret_…` keys work in the variables the brief names (`NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`).
+
+**D22: Migrations are applied with `supabase db push --remote=<url>`.** It uses only `SUPABASE_DB_URL` from `.env.local`; there's no `supabase login` and nothing from the machine's global Supabase config, as Deepak asked. `supabase/config.jsonc` (from `supabase init`) only matters if someone later runs the local Docker stack.
+
+**D23: Seed placeholders.** `atp` is seeded with the brand colours from §9.1's sample template, ten plumbing services, a placeholder phone and website, and **placeholder cities**. All of these must be replaced with real data (admin UI in Phase 7, or SQL). The team PIN isn't seeded; it gets set in Phase 3.
+
+**D24: npm** is the package manager (pnpm is installed too, but npm is the default on Vercel and needs no extra setup).

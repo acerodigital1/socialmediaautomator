@@ -1,0 +1,103 @@
+# Acero Posts (Social Autopilot)
+
+Multi-tenant app by Acero Digital. Technicians upload job photos, n8n writes the copy, this app renders a branded 1080×1350 post, an approver approves or rejects it, and n8n publishes it to Facebook and Instagram.
+
+- Spec: [`SOCIAL_AUTOPILOT_BRIEF.md`](SOCIAL_AUTOPILOT_BRIEF.md)
+- Decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md)
+- n8n handoff: `HANDOFF.md` (written in the last phase)
+
+Stack: Next.js 16 (App Router, TypeScript strict), Tailwind 4, Supabase (Postgres, Auth, Storage, Realtime), zod, Vitest, PGlite.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server on http://localhost:3000 |
+| `npm run check` | Lint, typecheck and every test |
+| `npm test` | Vitest: unit tests plus DB tests (migrations, RPCs and RLS in in-memory Postgres; no Docker) |
+| `npm run build` | Production build |
+| `npm run db:push` | Apply `supabase/migrations` and `supabase/seed.sql` to the Supabase project in `SUPABASE_DB_URL` |
+
+## First-time setup
+
+### 1. Supabase project
+
+Create a project at https://supabase.com/dashboard. Then collect these values:
+
+| Env var | Where to find it |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Project Settings → API → Project URL (`https://<ref>.supabase.co`) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Project Settings → API Keys → the publishable key (`sb_publishable_…`) or the legacy `anon` key |
+| `SUPABASE_SERVICE_ROLE_KEY` | Project Settings → API Keys → the secret key (`sb_secret_…`) or the legacy `service_role` key. **Server only.** |
+| `SUPABASE_DB_URL` | Connect (top bar) → Session pooler → URI, with your database password filled in. Only used by `npm run db:push`. |
+
+### 2. Other secrets
+
+Generate each of these locally. Every one is a long random string; this command prints one:
+
+```powershell
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
+
+- `INTERNAL_API_SECRET`: n8n sends it to the app. Put the same value into n8n.
+- `N8N_WEBHOOK_SECRET`: the app sends it to n8n. Put the same value into n8n.
+- `TECH_SESSION_SECRET`: signs technician login cookies.
+- `ADMIN_EMAILS`: your email address(es), comma-separated.
+
+The VAPID keys, n8n URL and Meta values are needed from Phase 5/6 onwards; see `.env.example`.
+
+### 3. Configure and migrate
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+Fill in `.env.local`, then apply the migrations and seed:
+
+```powershell
+npm run db:push
+```
+
+### 4. Supabase Auth settings
+
+In the dashboard, under Authentication:
+
+1. **URL Configuration:**
+   - Set **Site URL** to `NEXT_PUBLIC_APP_URL`.
+   - Add `http://localhost:3000/**` and your production URL followed by `/**` to **Redirect URLs**.
+2. **Email Templates → Magic Link** (recommended, so a link requested on a laptop also works on a phone):
+
+   ```html
+   <h2>Log in to Acero Posts</h2>
+   <p><a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/">Log in</a></p>
+   <p>This link works once and expires in one hour.</p>
+   ```
+
+   Change the **Invite user** template the same way, using `type=invite`.
+3. **Custom SMTP:** Supabase's built-in email is limited to a few emails per hour. Before real use, set up SMTP under Authentication → Emails → SMTP Settings. A full guide comes in Phase 7.
+
+### 5. Log in as admin
+
+1. Run `npm run dev` and open http://localhost:3000/login.
+2. Enter an email from `ADMIN_EMAILS` and click the link in the email.
+3. You land on `/admin`. A platform-admin `members` row is created automatically on that first login.
+
+## Project layout
+
+```
+app/
+  (auth)/login       magic-link login
+  auth/{callback,confirm,signout}
+  admin/             Acero Digital admin
+  c/[slug]/          approver view (Phase 4)
+  api/internal/      n8n-only endpoints (x-sa-secret)
+lib/
+  auth/  supabase/  api/  contracts/  env.ts
+supabase/
+  migrations/        schema, RLS, RPCs, storage
+  seed.sql           pilot client "atp" (placeholder brand data)
+tests/
+  db/                PGlite harness + RPC/RLS tests
+  unit/
+docs/DECISIONS.md
+```
