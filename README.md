@@ -20,6 +20,8 @@ Stack: Next.js 16 (App Router, TypeScript strict), Tailwind 4, Supabase (Postgre
 | `npm run login-link -- you@x.com /admin` | Dev only: prints a one-time login link without sending email (for when Supabase's built-in email is rate-limited) |
 | `npx tsx scripts/import-canva-template.ts --client atp --layout A --svg <file> --reference <png> [--upload]` | Turn a Canva SVG export into a template (marks the photo slot); `--upload` stores it in Supabase |
 | `npx tsx scripts/compare-render.ts --client atp --layout A` | §9.6 overlay comparison against the Canva PNG (writes `docs/render-comparison/`) |
+| `npx tsx scripts/set-tech-pin.ts --client atp [--add-tech "Name"]` | Set or reset the team PIN (from `TECH_PIN` in `.env.local`) and add technicians |
+| `npx tsx scripts/set-client-brand.ts --client atp --logo <png> --primary "#hex" ...` | Set a client's logo, brand colours, phone and website |
 
 ## First-time setup
 

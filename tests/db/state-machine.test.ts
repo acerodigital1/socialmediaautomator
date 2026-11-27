@@ -51,6 +51,36 @@ async function setupApprover(clientId: string, name = "Mike"): Promise<string> {
 }
 
 describe("create_post", () => {
+  test("is idempotent on photo_path (offline-queue retries don't duplicate posts)", async () => {
+    const c = await createClient(db);
+    const call = () =>
+      as(
+        db,
+        service,
+        async (tx) =>
+          (
+            await tx.query<PostRow>(
+              "select * from public.create_post($1, $2, 'Leak Repair', 'Leak Repair', 'Plano', 'atp/2026-11/retry.jpg')",
+              [c.id, c.techId],
+            )
+          ).rows[0],
+      );
+    const first = await call();
+    const second = await call();
+    expect(second.id).toBe(first.id);
+    expect(await events(db, first.id)).toHaveLength(1);
+
+    const other = await createClient(db);
+    await expect(
+      as(db, service, (tx) =>
+        tx.query(
+          "select * from public.create_post($1, $2, 'Leak Repair', 'Leak Repair', 'Plano', 'atp/2026-11/retry.jpg')",
+          [other.id, other.techId],
+        ),
+      ),
+    ).rejects.toThrow(/forbidden/);
+  });
+
   test("creates a queued post and logs a queued event by the tech", async () => {
     const c = await createClient(db);
     const p = await createPost(db, c);

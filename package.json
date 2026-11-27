@@ -24,6 +24,7 @@
     "@supabase/supabase-js": "^2.119.2",
     "@uiw/react-codemirror": "^4.25.13",
     "bcryptjs": "^3.0.3",
+    "heic2any": "^0.0.4",
     "jose": "^6.2.18",
     "next": "16.4.6",
     "opentype.js": "^2.0.0",

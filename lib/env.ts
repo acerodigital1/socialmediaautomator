@@ -22,6 +22,7 @@ export const env = {
   supabaseAnonKey: () => read("NEXT_PUBLIC_SUPABASE_ANON_KEY", nonEmpty),
   supabaseServiceRoleKey: () => read("SUPABASE_SERVICE_ROLE_KEY", nonEmpty),
   internalApiSecret: () => read("INTERNAL_API_SECRET", z.string().min(32)),
+  techSessionSecret: () => read("TECH_SESSION_SECRET", z.string().min(32)),
   adminEmails: () => process.env.ADMIN_EMAILS ?? "",
   n8nMock: () => process.env.N8N_MOCK === "true",
 };

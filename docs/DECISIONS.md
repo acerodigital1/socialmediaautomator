@@ -117,3 +117,49 @@ The remaining difference is anti-aliasing along edges, because Canva's PNG was e
 - **Uploads:** Canva SVG import and reference upload.
 - **History:** every save keeps the previous version in `template_history`.
 - **Not built:** dragging layers, the brief's "optional" item.
+
+## Phase 3: tech view
+
+**D36: Tech sessions.**
+- **Cookie:** `sa_tech` is an httpOnly cookie (path `/`, SameSite Lax, Secure in production, 90 days) holding a jose HS256 token with `tid`, `cid`, `slug` and `pv`.
+- **PIN fingerprint:** `pv` is a fingerprint of the current PIN hash. Resetting the PIN (`scripts/set-tech-pin.ts`) therefore logs out every tech of that client.
+- **Re-checked on every request:** the tech and client are still active and the PIN is unchanged. So deactivating a tech takes effect immediately, without waiting 90 days.
+- **Login guards:**
+  - PIN attempts are limited to 5 per 15 minutes per IP and client, and this limit fails closed: if the limiter's database call fails, the attempt is refused.
+  - bcrypt always runs, so timing doesn't reveal which tech names are valid.
+  - Tech names for a client are visible on `/t/<slug>` without logging in; §7 requires techs to pick their name.
+
+**D37: Uploads are idempotent** (migration `20261127000005`). `posts.photo_path` is unique, and `create_post` returns the existing post when called again with the same path, writing no second event. The phone's offline queue can therefore safely retry "create post" after a lost response.
+
+**D38: HEIC is converted in the browser; the original is never uploaded (this departs from §8.1).** Sharp's prebuilt binaries (as deployed on Vercel) include libheif without the HEVC decoder, so the server can't read iPhone HEIC files.
+- **Conversion:** Safari decodes HEIC natively. Elsewhere, `heic2any` (libheif compiled to WASM, MIT) is loaded on demand.
+- **Failure:** if both fail, that file shows a per-file error ("Export it as JPEG and try again").
+- **Contract:** `POST /api/tech/upload-url` accepts `image/jpeg`, `image/png` and `image/webp` only.
+
+**D39: Upload queue design.**
+- **Storage:** IndexedDB (`acero-posts` / `upload-queue`) keeps the compressed photo, the service and the city, so a closed tab or dead signal loses nothing. The steps are upload-url, then a PUT with XHR progress, then create post. Once the photo is in storage its path is saved, so a retry only repeats "create post".
+- **Retries:** backoff of 2 s, 4 s, 8 s and so on, up to 5 minutes. The queue also wakes on `online`, on tab focus and every 30 s.
+  - A 401 pauses the queue until the tech logs in again.
+  - A 422 `photo_missing` re-uploads the photo.
+  - Other 4xx responses mark the item failed, with "Try again" and "Remove" buttons.
+- **Concurrency:** up to 3 items at once, and a Web Lock means only one tab processes the queue.
+- **Verified in the browser:** 5 photos with 3 forced network failures all arrived with no duplicates, and an offline send survived a page reload.
+
+**D40: Phone photos are prepared to the brief's numbers.** The longest side is 2048 px, the output is JPEG at quality 0.85, and the EXIF orientation is applied by `createImageBitmap(..., { imageOrientation: "from-image" })`. PNG and WebP are converted to JPEG too, so the server always receives an upright JPEG with no metadata (location data is stripped as a side effect, which is better for privacy).
+
+**D41: The "Take photo" button depends on capability (§8.1).** It shows only when `(pointer: coarse)` matches and `enumerateDevices()` reports a `videoinput`. Desktops get the drag-and-drop zone instead, which also accepts paste. Phones get "Take photo" (`capture="environment"`) and "Upload".
+
+**D42: "My uploads" shows the rendered design thumbnail (public URL) once it exists, otherwise a placeholder.** Raw photos aren't shown back, which avoids signed-URL downloads of full photos on mobile data. The list refreshes every 20 s while the tab is visible, and right after a send.
+
+**D43: The ATP brand is set from the design files.**
+- **Colours:** navy `#001848` and red `#E00018`, sampled from the Canva reference.
+- **Contact details and logo:** phone `(214) 308-2287`, website `www.anytimeplumbing365.com`, and the horizontal logo served by `GET /api/public/logo/<slug>` (public, cached for 1 hour).
+- **Still placeholders:** the cities, until Deepak supplies them.
+
+**D44: The n8n event client was built in Phase 3** (`lib/n8n/client.ts`), because a tech's upload must send `post_queued`.
+- **Delivery:** the event is dispatched with `after()`, once the response has been sent.
+- **Retries:** at 0, 0.5 and 1.5 s, with a 5 s timeout. No retry on 4xx, except 408 and 429.
+- **On final failure:** a `dispatch_failed` post event is written.
+- **Mock:** with `N8N_MOCK=true` it only logs until the Phase 6 mock exists.
+
+**D45: Admin scripts until Phase 7.** `scripts/set-tech-pin.ts` sets the PIN and adds techs, and `scripts/set-client-brand.ts` sets the logo, colours, phone and website. The local test PIN is kept only in `.env.local` as `TECH_PIN`.
