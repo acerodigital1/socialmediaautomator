@@ -1,0 +1,14 @@
+{
+  "client": "atp",
+  "layout": "A",
+  "renderMs": 1902,
+  "jpegBytes": 380039,
+  "size": "1080x1350",
+  "meanAbsDiff": 8.3,
+  "pctPixelsDiffOver48": 2.96,
+  "bestAlignmentShiftPx": {
+    "dx": 0,
+    "dy": 0
+  },
+  "warnings": []
+}

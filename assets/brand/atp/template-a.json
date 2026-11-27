@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "width": 1080,
+  "height": 1350,
+  "background": "#FFFFFF",
+  "fonts": [],
+  "layers": [
+    {
+      "type": "svg",
+      "path": "brand/atp/layout-a-94c09b363d.svg",
+      "x": 0,
+      "y": 0,
+      "w": 1080,
+      "h": 1350,
+      "photo": {
+        "width": 1122,
+        "height": 807,
+        "focus": "center"
+      }
+    }
+  ],
+  "reference": "brand/atp/layout-a-ref-de4b62a009.png"
+}
