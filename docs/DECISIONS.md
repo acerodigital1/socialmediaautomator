@@ -110,6 +110,7 @@ The remaining difference is anti-aliasing along edges, because Canva's PNG was e
 **D34: Render timing.**
 - **Locally:** 1.4–1.9 s for a warm render. The first render on a server instance takes about 5 s, because it downloads the ~3.5 MB SVG from the brand bucket, and the result is then cached.
 - **On Vercel:** to be confirmed in Phase 7 against §9.4's 8 s limit. If the cold start is too slow, the fix is to pre-rasterise the fixed artwork at import time.
+- **Measured on Vercel (2026-11-27, iad1, socialmediaautomator.vercel.app):** server render 1.8–2.6 s (layouts A and B), and at most 5.5 s for the whole request on a cold start. That is within the 8 s limit, so no pre-rasterising is needed. Output sizes are byte-identical to local renders (371 KB / 338 KB).
 
 **D35: Template editor.** The JSON is edited with CodeMirror 6 (bundled, unlike Monaco, which loads from a CDN), with zod errors listed by path.
 - **Preview:** a live preview 700 ms after typing stops, with short, long and extreme sample text and portrait, landscape or uploaded sample photos.
