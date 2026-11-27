@@ -1,6 +1,6 @@
 -- Social Autopilot seed: pilot client Anytime Plumbing 365 (slug "atp").
--- Brand, phone, website and cities are PLACEHOLDERS. Replace them in the admin UI (Phase 7)
--- or with SQL. The real templates arrive in Phase 2 (Canva files).
+-- Cities come from anytimeplumbing365.com/area (68 DFW cities). Phone, website, logo and brand
+-- colours are set by scripts/set-client-brand.ts; templates by scripts/import-canva-template.ts.
 -- Safe to run more than once.
 
 insert into public.clients (
@@ -32,7 +32,7 @@ insert into public.clients (
     {"label": "Garbage Disposal", "short": "Disposal"},
     {"label": "Emergency Plumbing", "short": "Emergency"}
   ]'::jsonb,
-  array['Placeholder City A', 'Placeholder City B', 'Placeholder City C']
+  array['Dallas', 'Fort Worth', 'Arlington', 'Irving', 'Grand Prairie', 'Hurst', 'Euless', 'Bedford', 'North Richland Hills', 'Haltom City', 'Richland Hills', 'Grapevine', 'Farmers Branch', 'Carrollton', 'Garland', 'Richardson', 'Plano', 'Mesquite', 'Cedar Hill', 'DeSoto', 'Glenn Heights', 'Lancaster', 'Duncanville', 'Red Oak', 'Ovilla', 'Seagoville', 'Balch Springs', 'Sunnyvale', 'Wilmer', 'Addison', 'Coppell', 'Rowlett', 'Sachse', 'Wylie', 'Murphy', 'Allen', 'Frisco', 'McKinney', 'The Colony', 'Little Elm', 'Prosper', 'Celina', 'Denton', 'Lewisville', 'Flower Mound', 'Highland Village', 'Corinth', 'Mansfield', 'Keller', 'Southlake', 'Colleyville', 'Benbrook', 'Burleson', 'Crowley', 'Watauga', 'Saginaw', 'White Settlement', 'Azle', 'Rockwall', 'Heath', 'Royse City', 'Fate', 'Waxahachie', 'Midlothian', 'Ennis', 'Forney', 'Terrell', 'Cleburne']
 )
 on conflict (slug) do nothing;
 

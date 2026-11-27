@@ -154,7 +154,7 @@ The remaining difference is anti-aliasing along edges, because Canva's PNG was e
 **D43: The ATP brand is set from the design files.**
 - **Colours:** navy `#001848` and red `#E00018`, sampled from the Canva reference.
 - **Contact details and logo:** phone `(214) 308-2287`, website `www.anytimeplumbing365.com`, and the horizontal logo served by `GET /api/public/logo/<slug>` (public, cached for 1 hour).
-- **Still placeholders:** the cities, until Deepak supplies them.
+- **Cities:** the 68 DFW cities listed on anytimeplumbing365.com/area (taken 2026-11-27, as Deepak asked).
 
 **D44: The n8n event client was built in Phase 3** (`lib/n8n/client.ts`), because a tech's upload must send `post_queued`.
 - **Delivery:** the event is dispatched with `after()`, once the response has been sent.
