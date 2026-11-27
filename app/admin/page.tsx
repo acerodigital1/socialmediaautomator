@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Clients · Acero Posts admin" };
@@ -70,6 +71,9 @@ export default async function AdminHome() {
                 <th scope="col" className="px-4 py-3 text-right font-medium">
                   Failed
                 </th>
+                <th scope="col" className="px-4 py-3 font-medium">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody className="divide-y divide-neutral-100">
@@ -96,6 +100,14 @@ export default async function AdminHome() {
                       className={`px-4 py-3 text-right tabular-nums ${n.failed ? "font-semibold text-red-700" : ""}`}
                     >
                       {n.failed}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <Link
+                        href={`/admin/clients/${c.id}/template`}
+                        className="inline-flex min-h-9 items-center rounded-md border border-neutral-300 px-3 text-sm font-medium hover:bg-neutral-50"
+                      >
+                        Template
+                      </Link>
                     </td>
                   </tr>
                 );

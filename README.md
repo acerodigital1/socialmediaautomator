@@ -18,6 +18,8 @@ Stack: Next.js 16 (App Router, TypeScript strict), Tailwind 4, Supabase (Postgre
 | `npm run build` | Production build |
 | `npm run db:push` | Apply `supabase/migrations` and `supabase/seed.sql` to the Supabase project in `SUPABASE_DB_URL` |
 | `npm run login-link -- you@x.com /admin` | Dev only: prints a one-time login link without sending email (for when Supabase's built-in email is rate-limited) |
+| `npx tsx scripts/import-canva-template.ts --client atp --layout A --svg <file> --reference <png> [--upload]` | Turn a Canva SVG export into a template (marks the photo slot); `--upload` stores it in Supabase |
+| `npx tsx scripts/compare-render.ts --client atp --layout A` | §9.6 overlay comparison against the Canva PNG (writes `docs/render-comparison/`) |
 
 ## First-time setup
 

@@ -1,4 +1,4 @@
-import opentype from "opentype.js";
+import { parse, type Font, type Glyph } from "opentype.js";
 
 /**
  * A parsed font used for BOTH measuring and drawing text, so the wrapping the text-fit engine
@@ -10,7 +10,7 @@ export class LoadedFont {
   readonly ascender: number;
   readonly descender: number;
 
-  constructor(private readonly font: opentype.Font) {
+  constructor(private readonly font: Font) {
     this.unitsPerEm = font.unitsPerEm;
     this.ascender = font.ascender;
     this.descender = font.descender;
@@ -18,13 +18,13 @@ export class LoadedFont {
 
   static fromBuffer(buffer: Buffer): LoadedFont {
     const ab = buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer;
-    return new LoadedFont(opentype.parse(ab));
+    return new LoadedFont(parse(ab));
   }
 
-  private layout(text: string, size: number, letterSpacing: number): { glyph: opentype.Glyph; x: number }[] {
+  private layout(text: string, size: number, letterSpacing: number): { glyph: Glyph; x: number }[] {
     const scale = size / this.unitsPerEm;
     const glyphs = this.font.stringToGlyphs(text);
-    const out: { glyph: opentype.Glyph; x: number }[] = [];
+    const out: { glyph: Glyph; x: number }[] = [];
     let x = 0;
     glyphs.forEach((glyph, i) => {
       out.push({ glyph, x });

@@ -75,3 +75,45 @@ Deepak asked me to decide the open questions (§19) and risks myself, except Sup
 **D25: Supabase's built-in email isn't usable for real logins. RESOLVED 2026-11-27: Google Workspace SMTP is live and a branded login email was received and used.** On the live project it accepted the first email, which never arrived, then returned `429 over_email_send_rate_limit`. Custom SMTP is now needed **before** approvers are invited (moved forward from Phase 7). Until then, `npm run login-link` (dev only, localhost only) prints a one-time `/auth/confirm` link using the admin API, without sending email.
 
 **D26: `SUPABASE_DB_URL` uses the IPv4 session pooler** (`aws-1-us-east-1.pooler.supabase.com:5432`, user `postgres.<ref>`). The project's direct host (`db.<ref>.supabase.co`) has only an IPv6 address, and this machine has no IPv6 route.
+
+## Phase 2: render engine and template editor
+
+**D27: For ATP, the designs win over §9 (decided by Deepak).** The Canva designs fix every piece of text (headline "The People Who Show Up™", tagline, 24/7 badge, footer, phone, website); only the photo changes.
+- **On the image:** n8n's headline and badge are not drawn for ATP. `set_copy` still requires them (the contract stays unchanged), and they appear in the approver card and history.
+- **Post text:** the caption and hashtags still come from n8n.
+- **Other clients:** the engine still supports §9.1 text layers (headline, badge, city…) with the §9.2 fit rules, fully tested.
+
+**D28: Template schema extension: an `svg` layer with a photo slot.** A Canva "Download → SVG" export contains the whole design: text as vector outlines, and every picture as an embedded image. `lib/render/canva.ts` marks one embedded image (by default the largest, which is the photo) with a `__SA_PHOTO__` placeholder. The renderer swaps in the job photo, cover-cropped to that image's exact aspect, so Canva's own clipping, masks, shadows and layer order apply unchanged. This is what makes the output match Canva to 0–1 px. At most one `svg` layer per template. Other §9.1 layers can be drawn on top.
+
+**D29: No Satori (this departs from §3).** §3 names Satori for layout. Instead, the renderer builds one SVG document itself and rasterises it with `@resvg/resvg-js` (which §3 also lists), then sharp writes the JPEG. Reasons:
+- **Exact text:** text is drawn as glyph outlines from opentype.js, the same font file and the same glyph advances/kerning used by the text-fit measurement, so what's measured is exactly what's drawn (§9.2 rule 6, stronger than passing lines to Satori).
+- **The Canva layer:** it's an SVG that resvg must render anyway.
+- **Coordinates:** every layer is absolutely positioned, so Satori's flexbox adds nothing.
+- **Determinism:** no font loading or substitution happens in the rasteriser (`loadSystemFonts: false`), and the output is byte-identical for equal inputs (tested).
+- **Bug found:** opentype.js 2.0 draws glyph outlines upside down through `glyph.getPath`, so outlines are transformed by our own code (a regression test covers it).
+
+**D30: The Decalotype font isn't needed.** Canva exports the text as outlines, and Decalotype is licensed only inside Canva. If a future layout needs live Decalotype text, Acero Digital would need a desktop licence for it.
+
+**D31: Brand assets use content-hashed file names** (`brand/atp/layout-a-94c09b363d.svg`), so the in-memory caches (assets, fonts) can never serve stale content. `assets/brand/<slug>/` mirrors the bucket for tests and scripts. `scripts/import-canva-template.ts` prepares, uploads and saves a layout; `scripts/compare-render.ts` produces the §9.6 overlay comparison.
+
+**D32: `render-preview` is `POST /api/admin/render-preview`**, not GET, because a template JSON can be several KB. It returns `image/jpeg`, with the timing, size and warnings in `X-Render-*` headers.
+
+**D33: Overlay acceptance (§9.6) results.** The full sheets are in `docs/render-comparison/`.
+
+| Layout | Best alignment shift | Mean abs diff (0–255) | Render | JPEG |
+|---|---|---|---|---|
+| A | 0 px, 0 px | 8.3 | 1.9 s | 371 KB |
+| B | 0 px, −1 px | 8.2 | 1.4 s | 338 KB |
+
+The remaining difference is anti-aliasing along edges, because Canva's PNG was exported at 1620 px and downscaled, while ours is drawn natively at 1080. The 50% blend shows no ghosting.
+
+**D34: Render timing.**
+- **Locally:** 1.4–1.9 s for a warm render. The first render on a server instance takes about 5 s, because it downloads the ~3.5 MB SVG from the brand bucket, and the result is then cached.
+- **On Vercel:** to be confirmed in Phase 7 against §9.4's 8 s limit. If the cold start is too slow, the fix is to pre-rasterise the fixed artwork at import time.
+
+**D35: Template editor.** The JSON is edited with CodeMirror 6 (bundled, unlike Monaco, which loads from a CDN), with zod errors listed by path.
+- **Preview:** a live preview 700 ms after typing stops, with short, long and extreme sample text and portrait, landscape or uploaded sample photos.
+- **Reference overlay:** an opacity slider plus a "Difference" blend mode (matching pixels turn black).
+- **Uploads:** Canva SVG import and reference upload.
+- **History:** every save keeps the previous version in `template_history`.
+- **Not built:** dragging layers, the brief's "optional" item.
