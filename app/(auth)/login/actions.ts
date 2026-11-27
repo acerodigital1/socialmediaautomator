@@ -45,7 +45,9 @@ export async function sendMagicLink(_prev: LoginState, formData: FormData): Prom
   const { error } = await supabase.auth.signInWithOtp({
     email,
     options: {
-      emailRedirectTo: `${origin}/auth/callback?next=${encodeURIComponent(next)}`,
+      // /auth/confirm on whichever address asked (localhost, Vercel, production). The email
+      // template appends the token: {{ .RedirectTo }}&token_hash=...&type=email (DECISIONS D60).
+      emailRedirectTo: `${origin}/auth/confirm?next=${encodeURIComponent(next)}`,
       // Only bootstrap admins can create an account by logging in. Approvers get their account
       // when an admin invites them (Phase 7).
       shouldCreateUser: isAdminEmail(email, env.adminEmails()),

@@ -108,3 +108,30 @@ tests/
   unit/
 docs/DECISIONS.md
 ```
+
+## Deploying (GitHub → Vercel)
+
+Pushing the production branch (usually `main`) to GitHub deploys to Vercel. Other branches become preview deployments, which are locked behind a Vercel login by default.
+
+**1. Environment variables:** Vercel → Project → Settings → Environment Variables (Production). Copy the values from `.env.local`:
+
+| Name | Value |
+|---|---|
+| `NEXT_PUBLIC_APP_URL` | the deployed address, e.g. `https://acero-posts.vercel.app` (not localhost) |
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | from `.env.local` |
+| `INTERNAL_API_SECRET`, `N8N_WEBHOOK_SECRET`, `TECH_SESSION_SECRET` | from `.env.local` |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | from `.env.local` |
+| `ADMIN_EMAILS`, `META_GRAPH_VERSION` | from `.env.local` |
+| `N8N_MOCK` | `true` until n8n is connected |
+| `N8N_WEBHOOK_URL` | n8n's webhook URL, once it exists |
+
+Leave out `SUPABASE_DB_URL` and `TECH_PIN`; they're only for scripts on your computer. Redeploy after adding or changing variables, because `NEXT_PUBLIC_*` values are built into the browser code.
+
+**2. Supabase:**
+- Under Authentication → URL Configuration → Redirect URLs, add `https://<deployed-address>/**`, and keep `http://localhost:3000/**`.
+- Make sure the email templates are the current ones from `docs/email-templates/` (see `docs/SMTP_SETUP.md`).
+
+**3. Check:**
+- `https://<deployed-address>/login` loads.
+- `/c/atp/manifest.webmanifest` returns JSON.
+- Logging in by email works.

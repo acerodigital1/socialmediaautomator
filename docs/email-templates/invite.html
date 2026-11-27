@@ -5,7 +5,7 @@
   <h1 style="font-size: 22px; margin: 0 0 12px;">You're invited</h1>
   <p style="font-size: 16px; line-height: 1.5; margin: 0 0 24px;">Acero Digital has invited you to review and approve your business's social media posts. Tap the button to accept and log in.</p>
   <p style="margin: 0 0 24px;">
-    <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite"
+    <a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=invite"
        style="display: inline-block; background: #111; color: #fff; text-decoration: none; font-weight: bold; font-size: 16px; padding: 14px 24px; border-radius: 8px;">Accept invite</a>
   </p>
   <p style="font-size: 14px; line-height: 1.5; color: #555; margin: 0;">This link works once and expires after a while. If it has expired, ask your Acero Digital contact for a new invite.</p>

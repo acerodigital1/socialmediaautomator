@@ -28,11 +28,20 @@ export async function GET(request: NextRequest) {
   const type = url.searchParams.get("type");
   const failed = new URL(`/login?error=link_invalid&next=${encodeURIComponent(next)}`, url.origin);
 
-  if (!tokenHash || !isAllowedType(type)) return NextResponse.redirect(failed);
-
   const supabase = await createSupabaseServerClient();
-  const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
-  if (error || !data.user) return NextResponse.redirect(failed);
+  let user: { id: string; email?: string } | null = null;
+
+  const code = url.searchParams.get("code");
+  if (tokenHash && isAllowedType(type)) {
+    const { data, error } = await supabase.auth.verifyOtp({ type, token_hash: tokenHash });
+    if (!error) user = data.user;
+  } else if (code) {
+    // Supabase's default templates (PKCE) land here too: same-browser links only.
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
+    if (!error) user = data.user;
+  }
+  if (!user) return NextResponse.redirect(failed);
+  const data = { user };
 
   await ensureBootstrapAdmin({ id: data.user.id, email: data.user.email ?? null });
   return NextResponse.redirect(new URL(next, url.origin));

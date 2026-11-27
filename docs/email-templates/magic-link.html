@@ -5,7 +5,7 @@
   <h1 style="font-size: 22px; margin: 0 0 12px;">Log in to Acero Posts</h1>
   <p style="font-size: 16px; line-height: 1.5; margin: 0 0 24px;">Tap the button to log in. You can open it on any device.</p>
   <p style="margin: 0 0 24px;">
-    <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email"
+    <a href="{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email"
        style="display: inline-block; background: #111; color: #fff; text-decoration: none; font-weight: bold; font-size: 16px; padding: 14px 24px; border-radius: 8px;">Log in</a>
   </p>
   <p style="font-size: 14px; line-height: 1.5; color: #555; margin: 0;">This link works once and expires in one hour. If you didn't ask to log in, you can ignore this email.</p>

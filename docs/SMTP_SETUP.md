@@ -45,14 +45,14 @@ Click **Save**.
 | Magic Link | `Your Acero Posts login link` | [`email-templates/magic-link.html`](email-templates/magic-link.html) |
 | Invite user | `You're invited to approve posts on Acero Posts` | [`email-templates/invite.html`](email-templates/invite.html) |
 
-These templates send people to `/auth/confirm`, so a link works on any device and in any browser (including the Gmail app). Supabase's default links only work in the browser that asked for them.
+These templates link to `{{ .RedirectTo }}&token_hash=…`. The app sets RedirectTo to `<the app address>/auth/confirm?next=…`, so the same templates work on localhost, Vercel and production, on any device and in any browser (including the Gmail app).
 
 ## 5. URL configuration
 
 **Authentication → URL Configuration:**
 
-- **Site URL:** `http://localhost:3000` for now. Change it to the production URL when the app is deployed (Phase 7), because email links are built from this value.
-- **Redirect URLs:** add `http://localhost:3000/**`, plus `https://<production-domain>/**` later.
+- **Site URL:** the main app address (production once it exists). Login links no longer depend on it.
+- **Redirect URLs:** add every address the app runs on, each followed by `/**`: `http://localhost:3000/**`, the Vercel address (e.g. `https://acero-posts.vercel.app/**`), and the production domain later. Supabase refuses to send a login link to an address that isn't listed.
 
 ## Check it works
 

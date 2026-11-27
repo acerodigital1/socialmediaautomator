@@ -232,3 +232,14 @@ Names come from the reply, then this client's `members`, then the names stored i
 - **What it does:** exercises `/api/internal/notify` against the real Supabase project, with a local HTTPS stand-in for the push service. It decrypts the actual encrypted payloads (aes128gcm) to assert the title, body and deep link, plus the 410 pruning, failure counts and email fallback, then cleans up.
 - **Trust:** the stand-in's throwaway certificate is trusted via `NODE_EXTRA_CA_CERTS`. TLS verification is never disabled.
 - **Scope:** kept out of `npm test`, because it needs the live database.
+
+## Deploy (brought forward from Phase 7 for device push tests)
+
+**D60: Login links follow the address that asked for them.** `signInWithOtp` sets `emailRedirectTo` to `<NEXT_PUBLIC_APP_URL>/auth/confirm?next=…`, and the email templates link to `{{ .RedirectTo }}&token_hash={{ .TokenHash }}&type=email` (or `type=invite`). The same Supabase project then serves localhost, Vercel and production; each address must be in Authentication → Redirect URLs. `/auth/confirm` also accepts the PKCE `code` from Supabase's default templates, so logins keep working until the templates are updated.
+
+**D61: Deploys go GitHub → Vercel (chosen by Deepak).**
+- **Production:** pushing the production branch (usually `main`) deploys to the project's `*.vercel.app` address. Other branches become preview deployments, which Vercel locks behind a Vercel login by default, so phones can't open them for push tests.
+- **Env vars:** set in Vercel (Project → Settings → Environment Variables), listed in README → Deploying. `SUPABASE_DB_URL` and `TECH_PIN` are local-only and never go to Vercel.
+- **Rebuilds:** `NEXT_PUBLIC_*` values are inlined at build time, so changing them needs a redeploy.
+- **Upload size:** `.vercelignore` keeps the Canva sources, docs and tests out of the build upload.
+- **Before n8n:** `N8N_MOCK=true` stays on until n8n is connected.

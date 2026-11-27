@@ -1,0 +1,10 @@
+# Never upload secrets or local-only files
+.env*
+!.env.example
+.scratch
+tests/live/.certs
+# Not needed at runtime/build (design sources, docs, tests)
+assets/template
+docs
+tests
+supabase/.temp
