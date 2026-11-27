@@ -51,3 +51,6 @@ next-env.d.ts
 # claude code local settings
 .claude/settings.local.json
 /.scratch
+
+# live-test throwaway certificates
+/tests/live/.certs

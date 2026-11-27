@@ -2,8 +2,13 @@ import type { Metadata } from "next";
 import { ApproverApp } from "@/components/approver/approver-app";
 import { loadApproverContext } from "@/lib/approver/load";
 import { fetchMemberNames, fetchPlatformRows, fetchPostLists } from "@/lib/approver/queries";
+import { clientName } from "@/lib/pwa/client-name";
+import { clientAppMetadata } from "@/lib/pwa/metadata";
 
-export const metadata: Metadata = { robots: { index: false } };
+export async function generateMetadata({ params }: PageProps<"/c/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  return clientAppMetadata(slug, await clientName(slug), "approver");
+}
 
 /** Approver home (§8.2): tiles, Pending / Posted / Scrapped, phone feed and desktop two-pane. */
 export default async function ApproverHome({ params, searchParams }: PageProps<"/c/[slug]">) {

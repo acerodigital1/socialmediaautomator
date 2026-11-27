@@ -192,3 +192,43 @@ Names come from the reply, then this client's `members`, then the names stored i
 **D53: Tab title.** It shows "(2) Pending · Client" through a small `useDocumentTitle` hook. Next's metadata `<title>` comes first in `<head>` and wins over a rendered `<title>`, so the hook sets `document.title` and re-applies it if Next rewrites the head.
 
 **Known gap:** cross-client access is covered by the database RLS tests and the decide_post membership check, but not yet by an end-to-end browser test with a real second approver account. That needs a test approver login, created by an admin invite in Phase 7 or on request.
+
+## Phase 5: PWA and push
+
+**D54: A manifest per client and per role (resolves D3).**
+- **Files:** `/c/<slug>/manifest.webmanifest` serves the approver app (name = client name, starts at `/c/<slug>`) and `/t/<slug>/manifest.webmanifest` the tech app ("<client> Upload", starts at `/t/<slug>`). `id` differs, so both can be installed.
+- **Scope:** `/`, so login, logout and deep links stay inside the installed app.
+- **Generic:** "Acero Posts" (`app/manifest.ts`) for login and admin.
+- **Icons:** `/api/public/icon/<slug>?size=…` places the client's logo (margins trimmed) on white, with a maskable variant whose logo sits inside the safe zone. Static generic icons are in `public/icons` (`scripts/make-icons.ts`). The Android notification badge is a white tick.
+- **Possible improvement:** a dedicated square icon, e.g. ATP's mascot alone, would read better than the wide logo.
+
+**D55: Service worker (`public/sw.js`).**
+- **Caching:** network-first for pages, with the precached `/offline` page as fallback (posts are live data, so pages are never served stale). Cache-first for `/_next/static` and `/icons`. `/api` and `/auth` are never cached.
+- **Push:** a notification with its icon, badge, tag (v2 replaces v1) and `data.url`. `setAppBadge` runs when the payload includes a count.
+- **Click:** focuses an open window with the exact URL, otherwise navigates an open window, otherwise opens a new one.
+- **`pushsubscriptionchange`:** re-registers through `/api/push/subscribe` with `old_endpoint`. Moving a subscription requires the same logged-in owner, so a leaked endpoint can't redirect someone's notifications.
+
+**D56: Who receives a notification.**
+- **"approvers":** the client's members with role approver or admin, and *every* subscription of those users, whichever client page they subscribed from. That means phone and laptop both get it. Platform admins aren't included unless they're also members.
+- **"techs":** subscriptions with a `tech_id` for that client.
+- **Email fallback:** approvers with `notify_email_fallback` and an email who had no successful delivery in this call. That includes approvers with no subscriptions at all.
+- **Pruning:** 404/410 deletes the subscription. Other failures add 1 to `failed_count`, and success resets it and sets `last_success_at`.
+- **Urgency:** high for post_ready, post_v2_ready and publish_failed. TTL is 24 h.
+- **Audit:** a `notified` post event records the counts.
+
+**D57: VAPID subject is `https://acerodigital.ai`.** Push services see this contact. It's the agency's website rather than a personal email, and it can be changed in env.
+
+**D58: Subscribing.**
+- **User gesture:** subscribing only happens from a tap, which iOS requires.
+- **iPhone:** a 3-step "Add to Home Screen" guide while not installed (`navigator.standalone` / display-mode), because iOS 16.4+ only allows push for installed apps.
+- **Android:** the Chrome install prompt (`beforeinstallprompt`) is offered as "Install app". Push also works in the browser there.
+- **Desktop:** "Get notified on this computer", with no install guide.
+- **Blocked or unsupported:** the card explains the email fallback.
+- **Dismissing:** "Not now" hides the card for 7 days and leaves a small link.
+- **When on:** the card collapses to a status line with "Send a test" (`POST /api/push/test`, 5 per 10 minutes) and "Turn off".
+- **Platform checks:** detection is by capability. The user agent is used only to choose iOS or Android install wording.
+
+**D59: Live test (`npm run test:live`).**
+- **What it does:** exercises `/api/internal/notify` against the real Supabase project, with a local HTTPS stand-in for the push service. It decrypts the actual encrypted payloads (aes128gcm) to assert the title, body and deep link, plus the 410 pruning, failure counts and email fallback, then cleans up.
+- **Trust:** the stand-in's throwaway certificate is trusted via `NODE_EXTRA_CA_CERTS`. TLS verification is never disabled.
+- **Scope:** kept out of `npm test`, because it needs the live database.

@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   // See docs/DECISIONS.md.
 
   // Native modules used by the render engine (Node runtime only).
-  serverExternalPackages: ["@resvg/resvg-js", "sharp"],
+  serverExternalPackages: ["@resvg/resvg-js", "sharp", "web-push"],
 
   // The template editor's sample photos are read from disk at runtime.
   outputFileTracingIncludes: {

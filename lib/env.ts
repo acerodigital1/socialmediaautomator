@@ -23,6 +23,9 @@ export const env = {
   supabaseServiceRoleKey: () => read("SUPABASE_SERVICE_ROLE_KEY", nonEmpty),
   internalApiSecret: () => read("INTERNAL_API_SECRET", z.string().min(32)),
   techSessionSecret: () => read("TECH_SESSION_SECRET", z.string().min(32)),
+  vapidPublicKey: () => read("VAPID_PUBLIC_KEY", nonEmpty),
+  vapidPrivateKey: () => read("VAPID_PRIVATE_KEY", nonEmpty),
+  vapidSubject: () => read("VAPID_SUBJECT", z.string().regex(/^(mailto:|https:\/\/)/)),
   adminEmails: () => process.env.ADMIN_EMAILS ?? "",
   n8nMock: () => process.env.N8N_MOCK === "true",
 };

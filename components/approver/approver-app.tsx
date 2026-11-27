@@ -19,6 +19,7 @@ import { ApproverHeader, type SwitcherClient } from "./approver-header";
 import { PostCard } from "./post-card";
 import { RejectDialog } from "./reject-dialog";
 import { PlatformTiles } from "./tiles";
+import { NotificationCard } from "@/components/pwa/notification-card";
 
 type Tab = "pending" | "posted" | "scrapped";
 const TABS: { id: Tab; label: string }[] = [
@@ -272,6 +273,16 @@ export function ApproverApp(props: {
   const tiles = useMemo(() => buildTiles(platforms, client, new Date(now)), [platforms, client, now]);
 
   // Tab title with the pending count (§10 desktop badge).
+  // Installed-app icon badge with the pending count, where supported (§10).
+  useEffect(() => {
+    const nav = navigator as Navigator & {
+      setAppBadge?: (n?: number) => Promise<void>;
+      clearAppBadge?: () => Promise<void>;
+    };
+    if (pendingCount > 0) void nav.setAppBadge?.(pendingCount).catch(() => {});
+    else void nav.clearAppBadge?.().catch(() => {});
+  }, [pendingCount]);
+
   useDocumentTitle(
     pendingCount ? `(${pendingCount}) Pending · ${client.name}` : `${client.name} · Acero Posts`,
   );
@@ -300,6 +311,8 @@ export function ApproverApp(props: {
             </button>
           </p>
         )}
+
+        <NotificationCard slug={client.slug} kind="approver" />
 
         <PlatformTiles tiles={tiles} clientId={client.id} />
 

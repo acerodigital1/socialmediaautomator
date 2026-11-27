@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { TechApp, type TechClient } from "@/components/tech/tech-app";
 import { getTechSession } from "@/lib/auth/tech-session";
+import { clientAppMetadata } from "@/lib/pwa/metadata";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
 type ClientRow = {
@@ -28,7 +29,8 @@ async function loadClient(slug: string): Promise<ClientRow | null> {
 
 export async function generateMetadata({ params }: PageProps<"/t/[slug]">): Promise<Metadata> {
   const client = await loadClient((await params).slug);
-  return { title: client ? `Upload · ${client.name}` : "Upload", robots: { index: false } };
+  if (!client) return { title: "Upload", robots: { index: false } };
+  return { title: `Upload · ${client.name}`, ...clientAppMetadata(client.slug, client.name, "tech") };
 }
 
 export async function generateViewport({ params }: PageProps<"/t/[slug]">): Promise<Viewport> {

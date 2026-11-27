@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { MAX_FILES, preparePhoto, validatePhoto, type PreparedPhoto } from "@/lib/tech/image";
 import { getUploadQueue, type QueueSnapshot } from "@/lib/tech/queue";
+import { NotificationCard } from "@/components/pwa/notification-card";
 import { MyUploads } from "./my-uploads";
 import { SendQueue } from "./send-queue";
 import type { TechClient } from "./tech-app";
@@ -206,6 +207,10 @@ export function TechHome({
       <p className="mb-4 text-neutral-700 sm:hidden">
         Hi, <strong>{techName}</strong>
       </p>
+
+      <div className="mb-4">
+        <NotificationCard slug={client.slug} kind="tech" />
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         {/* Photos */}
