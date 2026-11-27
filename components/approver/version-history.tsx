@@ -1,0 +1,56 @@
+"use client";
+
+import type { ApproverPost } from "@/lib/approver/types";
+import { timeAgo } from "@/lib/time";
+
+/** Earlier versions (rejected) and caption edits, newest first (§8.2 history). */
+export function VersionHistory({ post }: { post: ApproverPost }) {
+  const entries = [...(post.history ?? [])].reverse();
+  if (entries.length === 0) return null;
+  return (
+    <section aria-label="Version history" className="space-y-2 border-t border-neutral-100 pt-3">
+      <h3 className="text-sm font-bold text-neutral-800">History</h3>
+      <ol className="space-y-3">
+        {entries.map((h, i) =>
+          h.kind === "rejected" ? (
+            <li key={i} className="flex gap-3">
+              <div className="h-20 w-16 shrink-0 overflow-hidden rounded bg-neutral-100">
+                {h.design_url && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={h.design_url}
+                    alt={`Version ${h.attempt}`}
+                    className="h-full w-full object-cover"
+                    loading="lazy"
+                  />
+                )}
+              </div>
+              <div className="min-w-0 text-sm">
+                <p className="font-semibold">
+                  Version {h.attempt} rejected
+                  <span className="font-normal text-neutral-500">
+                    {" "}
+                    by {h.rejected_by_name ?? "an approver"} · {timeAgo(h.rejected_at)}
+                  </span>
+                </p>
+                <p className="text-neutral-700">{h.note ? `“${h.note}”` : "No note."}</p>
+                {h.caption && <p className="mt-1 line-clamp-2 text-neutral-500">{h.caption}</p>}
+              </div>
+            </li>
+          ) : (
+            <li key={i} className="text-sm">
+              <p className="font-semibold">
+                Caption edited
+                <span className="font-normal text-neutral-500">
+                  {" "}
+                  by {h.edited_by_name ?? "an approver"} · {timeAgo(h.edited_at)}
+                </span>
+              </p>
+              <p className="text-neutral-500 line-through">{h.before}</p>
+            </li>
+          ),
+        )}
+      </ol>
+    </section>
+  );
+}

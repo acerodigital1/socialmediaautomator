@@ -1,33 +1,31 @@
-import { notFound } from "next/navigation";
-import { SignOutButton } from "@/components/sign-out-button";
-import { requireClientAccess } from "@/lib/auth/session";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import type { Metadata } from "next";
+import { ApproverApp } from "@/components/approver/approver-app";
+import { loadApproverContext } from "@/lib/approver/load";
+import { fetchMemberNames, fetchPlatformRows, fetchPostLists } from "@/lib/approver/queries";
 
-/** Approver home. Phase 1 only checks access; tiles, tabs and review arrive in Phase 4. */
-export default async function ApproverHome({ params }: PageProps<"/c/[slug]">) {
+export const metadata: Metadata = { robots: { index: false } };
+
+/** Approver home (§8.2): tiles, Pending / Posted / Scrapped, phone feed and desktop two-pane. */
+export default async function ApproverHome({ params, searchParams }: PageProps<"/c/[slug]">) {
   const { slug } = await params;
-  await requireClientAccess(slug);
+  const { tab } = await searchParams;
+  const { user, client, supabase, switcher } = await loadApproverContext(slug);
 
-  const supabase = await createSupabaseServerClient();
-  const { data: client } = await supabase
-    .from("clients")
-    .select("name, brand_primary")
-    .eq("slug", slug)
-    .maybeSingle<{ name: string; brand_primary: string }>();
-  if (!client) notFound();
+  const [lists, platforms, names] = await Promise.all([
+    fetchPostLists(supabase, client.id),
+    fetchPlatformRows(supabase, client.id),
+    fetchMemberNames(supabase, client.id),
+  ]);
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="text-white" style={{ backgroundColor: client.brand_primary }}>
-        <div className="mx-auto flex h-14 w-full max-w-6xl items-center justify-between px-4">
-          <span className="font-semibold">{client.name}</span>
-          <SignOutButton className="text-white" />
-        </div>
-      </header>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">
-        <h1 className="text-2xl font-bold">You&apos;re in</h1>
-        <p className="mt-2 text-neutral-700">The approval screens for {client.name} are being built next.</p>
-      </main>
-    </div>
+    <ApproverApp
+      client={client}
+      initialLists={lists}
+      initialPlatforms={platforms}
+      initialNames={names}
+      switcher={switcher}
+      userEmail={user.email}
+      initialTab={tab === "posted" || tab === "scrapped" ? tab : "pending"}
+    />
   );
 }

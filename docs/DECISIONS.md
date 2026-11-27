@@ -163,3 +163,32 @@ The remaining difference is anti-aliasing along edges, because Canva's PNG was e
 - **Mock:** with `N8N_MOCK=true` it only logs until the Phase 6 mock exists.
 
 **D45: Admin scripts until Phase 7.** `scripts/set-tech-pin.ts` sets the PIN and adds techs, and `scripts/set-client-brand.ts` sets the logo, colours, phone and website. The local test PIN is kept only in `.env.local` as `TECH_PIN`.
+
+## Phase 4: approver view
+
+**D46: Two layouts in one page, chosen by CSS.** The phone feed (`lg:hidden`) and the desktop two-pane review (`hidden lg:grid`) are both rendered and switched with CSS at 1024 px. This avoids a flash of the wrong layout on first paint, and with at most `max_pending` posts the duplicate markup costs nothing. Keyboard shortcuts only act at desktop widths.
+
+**D47: Live updates.**
+- **Realtime:** Supabase Realtime `postgres_changes` on `posts` and `platform_status`, filtered by `client_id`. Realtime applies RLS, so an approver only receives their own client's rows.
+- **Per change:** each change triggers a debounced re-fetch (250 ms) rather than patching state, which keeps the lists simple and correct.
+- **Fallback:** 20-second polling (and a refresh when the tab becomes visible) covers networks that block websockets. The header shows "Live" or "Auto-refresh".
+- **Migration `20261127000006`:** adds `platform_status` to the Realtime publication.
+- **Measured:** an approval made elsewhere disappeared from an open desktop list 1.1 s later.
+
+**D48: Undo window.** The decision is sent only after the 5-second Undo window (`lib/approver/use-decisions.ts`). If the page is closed or navigated away during the window, pending decisions are sent immediately (`fetch(..., { keepalive: true })` on `pagehide` and unmount), so closing the app never drops an approval. Undo cancels before anything is sent: "Undone. Nothing was sent."
+
+**D49: "Already approved by Mike".** It shows in two situations:
+- `decide_post` returns `ignore` with `decided_by_name`, when someone else decided first.
+- A post leaves the pending list via Realtime without this user deciding it.
+
+Names come from the reply, then this client's `members`, then the names stored in `history`. The last covers platform admins, who aren't client members.
+
+**D50: The raw photo is a signed URL from `GET /api/posts/:id/photo`** (1 hour, private cache 5 minutes), only when `show_raw_photo` is on. The post is first read through RLS as the user, so the 404/403 behaviour matches access rights.
+
+**D51: `POST /api/platforms/refresh`** requires `can_access_client`, is limited to 1 per 10 minutes per client (`rate_limits`), and sends `sync_platforms` to n8n after responding. Decisions are limited to 60 per minute per user.
+
+**D52: `scripts/seed-test-posts.ts`** creates realistic test posts (pending, posted with a partial failure, scrapped after two rejections), with real rendered designs, through the same RPCs n8n uses. `--clean` deletes every post made by "Test Tech". `lib/n8n/fake-copy.ts` is the deterministic copy the Phase 6 mock will reuse.
+
+**D53: Tab title.** It shows "(2) Pending · Client" through a small `useDocumentTitle` hook. Next's metadata `<title>` comes first in `<head>` and wins over a rendered `<title>`, so the hook sets `document.title` and re-applies it if Next rewrites the head.
+
+**Known gap:** cross-client access is covered by the database RLS tests and the decide_post membership check, but not yet by an end-to-end browser test with a real second approver account. That needs a test approver login, created by an admin invite in Phase 7 or on request.
