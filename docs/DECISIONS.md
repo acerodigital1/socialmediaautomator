@@ -244,3 +244,34 @@ Names come from the reply, then this client's `members`, then the names stored i
 - **Rebuilds:** `NEXT_PUBLIC_*` values are inlined at build time, so changing them needs a redeploy.
 - **Upload size:** `.vercelignore` keeps the Canva sources, docs and tests out of the build upload.
 - **Before n8n:** `N8N_MOCK=true` stays on until n8n is connected.
+
+## Phase 6: internal API, n8n events and mock
+
+**D62: One render pipeline** (`lib/pipeline/render-post.ts`), shared by `POST /api/internal/render` and the mock.
+- **Template data:** headline, badge, city, service, phone, website and client name go to the template (ATP's fixed design ignores them).
+- **Design file:** uploaded to `designs/<slug>/<post_id>-v<attempt>-<layout>.jpg` with `upsert` and `Cache-Control: 3600`, so a re-render of the same version doesn't stay stale for long.
+- **Record:** `mark_rendered` runs with the caller's actor. The status is never changed (n8n calls `mark_pending`).
+
+**D63: `GET /api/internal/post/:id`** returns every post column, the client without templates or secrets (`CLIENT_FIELDS_FOR_N8N`), and a 1-hour signed photo URL with its expiry time.
+
+**D64: Notify is a library** (`lib/push/notify.ts`), so the route and the mock behave identically, including the `notified` event (actor `n8n` or `mock`).
+
+**D65: The mock (§14) follows the real flow.** It uses the same RPCs, records actor `mock`, runs inside `after()` (`sendEvent` awaits it), and the 2-second publish delay is kept.
+- **Fake data:** fake platform ids and permalinks per `post_to_fb`/`post_to_ig`, and `platform_status` written with `source: "app"`.
+- **Failures:** a design failure becomes `mark_failed`, and an `invalid_state` from a concurrent run is ignored.
+- **OpenAI:** the brief makes this optional, and it is **not** called; the copy comes from `lib/n8n/fake-copy.ts`.
+- **Sweeper:** `mockSweep` implements §11.4 and is the reference for the n8n sweeper. The admin panel at `/admin/clients/[id]/simulate` runs it and the other steps on demand (409 `mock_off` when `N8N_MOCK` is false).
+
+**D66: Bug fixed: a version 2 stayed hidden after rejecting version 1.**
+- **Cause:** the approver's optimistic "decided" list hid a post by id. After a reject, version 2 of the same post was hidden until a reload.
+- **Fix:** the list now records *which attempt* was decided and hides only that one.
+- **How it was found:** the Playwright reject → v2 test.
+
+**D67: Playwright** (`npm run test:e2e`).
+- **Viewports:** two projects, 375×812 (touch) and 1440×900.
+- **Ordering:** run serially against the shared `atp` client, with test posts by "Test Tech" cleaned before and after.
+- **Logins:**
+  - The approver logs in through a one-time admin-generated link (no email sent).
+  - The tech logs in through the real PIN screen, with `TECH_PIN` from `.env.local`.
+- **Queue test:** the reject flow temporarily sets `max_pending = 1` (restored in `finally`), to prove the next queued photo is claimed after a scrap.
+- **Not in e2e:** cross-client isolation is proven in the database RLS tests, not here.

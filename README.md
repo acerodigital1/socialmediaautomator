@@ -19,6 +19,7 @@ Stack: Next.js 16 (App Router, TypeScript strict), Tailwind 4, Supabase (Postgre
 | `npm run db:push` | Apply `supabase/migrations` and `supabase/seed.sql` to the Supabase project in `SUPABASE_DB_URL` |
 | `npm run login-link -- you@x.com /admin` | Dev only: prints a one-time login link without sending email (for when Supabase's built-in email is rate-limited) |
 | `npm run test:live` | Live tests against your Supabase (push notify end-to-end with a local stand-in push service) |
+| `npm run test:e2e` | Playwright smoke tests (mock mode) at 375×812 and 1440×900; starts the dev server if needed |
 | `npx tsx scripts/import-canva-template.ts --client atp --layout A --svg <file> --reference <png> [--upload]` | Turn a Canva SVG export into a template (marks the photo slot); `--upload` stores it in Supabase |
 | `npx tsx scripts/compare-render.ts --client atp --layout A` | §9.6 overlay comparison against the Canva PNG (writes `docs/render-comparison/`) |
 | `npx tsx scripts/set-tech-pin.ts --client atp [--add-tech "Name"]` | Set or reset the team PIN (from `TECH_PIN` in `.env.local`) and add technicians |

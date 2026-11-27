@@ -89,7 +89,7 @@ export function ApproverApp(props: {
   );
 
   const toastRef = useRef<(t: Toast) => void>(() => {});
-  const hiddenRef = useRef<Set<string>>(new Set());
+  const hiddenRef = useRef<Map<string, number>>(new Map());
 
   const refetch = useCallback(async () => {
     try {
@@ -189,7 +189,7 @@ export function ApproverApp(props: {
 
   const visible: PostLists = useMemo(
     () => ({
-      pending: lists.pending.filter((p) => !decisions.hidden.has(p.id)),
+      pending: lists.pending.filter((p) => decisions.hidden.get(p.id) !== p.attempt),
       posted: lists.posted,
       scrapped: lists.scrapped,
     }),

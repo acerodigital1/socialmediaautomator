@@ -38,7 +38,9 @@ export function useDecisions(opts: {
   describeIgnore: (r: DecisionResponse) => string;
 }) {
   const scheduled = useRef(new Map<string, Scheduled>());
-  const [hidden, setHidden] = useState<Set<string>>(new Set());
+  // post id → the attempt that was decided. Only that version is hidden, so a version 2 of the
+  // same post (after a reject) shows up again as soon as it is ready.
+  const [hidden, setHidden] = useState<Map<string, number>>(new Map());
   const [toast, setToast] = useState<Toast | null>(null);
   const optsRef = useRef(opts);
   useEffect(() => {
@@ -57,7 +59,7 @@ export function useDecisions(opts: {
         (DecisionResponse & { error?: { message: string } }) | null;
       if (!res.ok || !json) {
         setHidden((h) => {
-          const n = new Set(h);
+          const n = new Map(h);
           n.delete(s.post.id);
           return n;
         });
@@ -71,7 +73,7 @@ export function useDecisions(opts: {
       }
     } catch {
       setHidden((h) => {
-        const n = new Set(h);
+        const n = new Map(h);
         n.delete(s.post.id);
         return n;
       });
@@ -99,7 +101,7 @@ export function useDecisions(opts: {
         timer: setTimeout(() => void send(s), UNDO_MS),
       };
       scheduled.current.set(post.id, s);
-      setHidden((h) => new Set(h).add(post.id));
+      setHidden((h) => new Map(h).set(post.id, post.attempt));
       setToast({
         kind: "undo",
         postId: post.id,
@@ -120,7 +122,7 @@ export function useDecisions(opts: {
     clearTimeout(target.timer);
     scheduled.current.delete(target.post.id);
     setHidden((h) => {
-      const n = new Set(h);
+      const n = new Map(h);
       n.delete(target.post.id);
       return n;
     });

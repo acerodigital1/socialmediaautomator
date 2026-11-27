@@ -73,7 +73,7 @@ export function PostDetail({
     };
   }, [db, initialPost.id, reload]);
 
-  const decidedLocally = decisions.hidden.has(post.id);
+  const decidedLocally = decisions.hidden.get(post.id) === post.attempt;
   const isPending = post.status === "pending_approval" && !decidedLocally;
   const decidedBy = post.decided_by ? (allNames[post.decided_by] ?? "another approver") : null;
 

@@ -54,3 +54,7 @@ next-env.d.ts
 
 # live-test throwaway certificates
 /tests/live/.certs
+
+# e2e artefacts
+/playwright-report
+/test-results

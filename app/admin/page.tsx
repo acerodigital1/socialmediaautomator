@@ -108,6 +108,12 @@ export default async function AdminHome() {
                       >
                         Template
                       </Link>
+                      <Link
+                        href={`/admin/clients/${c.id}/simulate`}
+                        className="ml-2 inline-flex min-h-9 items-center rounded-md border border-neutral-300 px-3 text-sm font-medium hover:bg-neutral-50"
+                      >
+                        Simulate n8n
+                      </Link>
                     </td>
                   </tr>
                 );
