@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   if (!auth.ok) return auth.response;
 
   const path = BrandPath.safeParse(request.nextUrl.searchParams.get("path"));
-  if (!path.success) return jsonError(400, "invalid_path", 'Pass ?path=brand/<client>/<file>.');
+  if (!path.success) return jsonError(400, "invalid_path", "Pass ?path=brand/<client>/<file>.");
   const ext = path.data.split(".").pop()?.toLowerCase() ?? "";
   try {
     const buf = await brandAssets().read(path.data);

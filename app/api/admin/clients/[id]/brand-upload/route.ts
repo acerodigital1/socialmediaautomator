@@ -15,7 +15,10 @@ const Kind = z.enum([...BRAND_KINDS, "canva-svg"]);
  * Admin upload of brand files (multipart): file, kind = reference | logo | asset | font | canva-svg.
  * canva-svg also takes layout (A|B) and optional photoIndex, and returns the photo slot info.
  */
-export async function POST(request: Request, { params }: RouteContext<"/api/admin/clients/[id]/brand-upload">) {
+export async function POST(
+  request: Request,
+  { params }: RouteContext<"/api/admin/clients/[id]/brand-upload">,
+) {
   const auth = await requireAdminApi();
   if (!auth.ok) return auth.response;
   const id = Id.safeParse((await params).id);
@@ -44,9 +47,16 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
       if (photoIndex !== undefined && !Number.isInteger(photoIndex)) {
         return jsonError(400, "invalid_request", "photoIndex must be a whole number.");
       }
-      if (bytes.byteLength > 15 * 1024 * 1024) return jsonError(413, "too_large", "SVGs must be 15 MB or smaller.");
+      if (bytes.byteLength > 15 * 1024 * 1024)
+        return jsonError(413, "too_large", "SVGs must be 15 MB or smaller.");
       const r = await uploadCanvaSvg(client.slug, layout, bytes.toString("utf8"), photoIndex);
-      return NextResponse.json({ ok: true, path: r.path, photoIndex: r.photoIndex, photo: r.photo, images: r.images });
+      return NextResponse.json({
+        ok: true,
+        path: r.path,
+        photoIndex: r.photoIndex,
+        photo: r.photo,
+        images: r.images,
+      });
     }
     const path = await uploadBrandFile(client.slug, kind.data, file.name, bytes);
     return NextResponse.json({ ok: true, path });

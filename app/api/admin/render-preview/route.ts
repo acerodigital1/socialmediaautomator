@@ -69,6 +69,10 @@ export async function POST(request: Request) {
     }
     if (err instanceof RenderError) return jsonError(422, err.code, err.message);
     console.error("[render-preview]", err);
-    return jsonError(500, "render_failed", "The preview couldn't be rendered. Check the template and try again.");
+    return jsonError(
+      500,
+      "render_failed",
+      "The preview couldn't be rendered. Check the template and try again.",
+    );
   }
 }

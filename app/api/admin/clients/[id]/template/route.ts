@@ -68,7 +68,10 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
     if (error) return jsonError(500, "db_error", "Couldn't save the previous version to history.");
   }
   // Store the parsed template (defaults filled in) so the renderer always gets complete JSON.
-  const { error } = await db.from("clients").update({ [col]: template.data }).eq("id", id.data);
+  const { error } = await db
+    .from("clients")
+    .update({ [col]: template.data })
+    .eq("id", id.data);
   if (error) return jsonError(500, "db_error", "Couldn't save the template.");
   return NextResponse.json({ ok: true, template: template.data });
 }
