@@ -275,3 +275,29 @@ Names come from the reply, then this client's `members`, then the names stored i
   - The tech logs in through the real PIN screen, with `TECH_PIN` from `.env.local`.
 - **Queue test:** the reject flow temporarily sets `max_pending = 1` (restored in `finally`), to prove the next queued photo is claimed after a scrap.
 - **Not in e2e:** cross-client isolation is proven in the database RLS tests, not here.
+
+## Phase 7: admin console (onboarding, posts, tools)
+
+**D68: Every admin write goes through `/api/admin/*`.** Each route calls `requireAdminApi()` (platform admins only) and checks its body with a strict zod schema (`lib/contracts/admin-clients.ts`, `parseBody`), so unknown fields are refused. Writes use the service role; status changes still go only through the RPCs, with actor `user:<admin id>`.
+
+**D69: Onboarding needs no code or deploy.**
+- **Steps:** `+ New client` (name, web address, time zone), then the client page: brand, services and cities, copy guidance, workflow, platforms and Meta, team, templates.
+- **Checklist:** 9 items on the client page (logo, a service, a city, layouts A and B, PIN, a technician, an approver, Meta). Meta is listed but only needed to publish.
+- **Slug:** 2–40 lowercase letters, numbers and dashes; a duplicate gets 409 `slug_taken`. It can't be changed later, because it's in every link and storage path.
+- **Proof:** `tests/e2e/onboarding.spec.ts` creates a client through the UI, sets it up, imports the Canva SVGs, and has its technician upload a photo that becomes pending. It deletes everything afterwards.
+
+**D70: Meta is verified before it's saved.** `verifyMetaPage` reads the Page name and linked Instagram account from the Graph API with the token in the `Authorization` header (never in the URL). Only a passing check saves the Page id, Instagram id and token to `client_secrets`. The admin screen shows the token as `••••` plus its last 4 characters and never sends it back.
+
+**D71: Approvers are invited by email.** `inviteUserByEmail` with a link to `/auth/confirm?next=/c/<slug>`. If the person already has an account, nothing is sent and they're added as a member; they log in as usual. Email rate limits come back as 429 with a plain message.
+
+**D72: Admin post actions** (All posts → a post):
+- **Retry** (failed): `retry_post`, then event `retry`.
+- **Re-queue** (failed or scrapped): `requeue_post`, then event `post_queued`.
+- **Force scrap** (anything not posted, publishing or scrapped): `force_scrap`, then event `decision` with `action: "scrap"`, so n8n claims the next queued photo.
+- **Re-render** (generating or pending): renders again with the current template; the status doesn't change.
+
+**D73: Test tools** (`/admin/tools`): send a test push to a person's devices, and create a test post from a sample photo as the client's "Test Tech" (created if missing) through the normal `create_post` path.
+
+**D74: The service worker doesn't cache build files on localhost.** In development the build serves changing files under the same URLs, so cache-first served stale CSS (a missing Tailwind class). Cache-first for `/_next/static` and `/icons` now applies only off localhost, and `VERSION` went to `v2` to clear old caches.
+
+**D75: Custom domain.** The app runs on the vercel.app address. To move to a custom domain: add it in Vercel, set `NEXT_PUBLIC_APP_URL` and redeploy, add `https://<domain>/**` to Supabase Redirect URLs, and update n8n's base URL. Installed phone apps and push subscriptions are tied to the old address, so users reinstall and turn notifications on again.

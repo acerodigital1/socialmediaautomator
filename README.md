@@ -4,7 +4,7 @@ Multi-tenant app by Acero Digital. Technicians upload job photos, n8n writes the
 
 - Spec: [`SOCIAL_AUTOPILOT_BRIEF.md`](SOCIAL_AUTOPILOT_BRIEF.md)
 - Decisions: [`docs/DECISIONS.md`](docs/DECISIONS.md)
-- n8n handoff: `HANDOFF.md` (written in the last phase)
+- n8n handoff: [`HANDOFF.md`](HANDOFF.md)
 
 Stack: Next.js 16 (App Router, TypeScript strict), Tailwind 4, Supabase (Postgres, Auth, Storage, Realtime), zod, Vitest, PGlite.
 
@@ -96,9 +96,11 @@ In the dashboard, under Authentication:
 app/
   (auth)/login       magic-link login
   auth/{callback,confirm,signout}
-  admin/             Acero Digital admin
-  c/[slug]/          approver view (Phase 4)
+  admin/             Acero Digital admin: clients (onboarding, editor, templates, simulate), posts, tools
+  c/[slug]/          approver view
+  t/[slug]/          technician upload
   api/internal/      n8n-only endpoints (x-sa-secret)
+  api/admin/         admin-only endpoints
 lib/
   auth/  supabase/  api/  contracts/  env.ts
 supabase/
@@ -109,6 +111,15 @@ tests/
   unit/
 docs/DECISIONS.md
 ```
+
+## Onboarding a new client
+
+All in the admin, no code or deploy:
+
+1. Admin → **+ New client**: business name, web address (the `slug` in its links; can't be changed later) and time zone.
+2. On the client page, work through the **Setup checklist**: logo, services and cities, team PIN and technicians, approvers (invited by email), and Facebook/Instagram (Page ID plus a system-user token, checked with Facebook before it's saved).
+3. **Templates**: import the client's Canva SVG export for layouts A and B, check the preview, and save.
+4. Admin → **Tools** → *Create a test post* to check the whole flow. Then share `/t/<slug>` with the technicians.
 
 ## Deploying (GitHub → Vercel)
 

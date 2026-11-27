@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
   // The template editor's sample photos are read from disk at runtime.
   outputFileTracingIncludes: {
     "/api/admin/render-preview": ["./assets/samples/**"],
+    "/api/admin/tools/test-post": ["./assets/samples/**"],
   },
 
   turbopack: {

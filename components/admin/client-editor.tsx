@@ -1,0 +1,898 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import type { AdminClientData } from "@/lib/admin/client-admin";
+import { Field, SaveButton, Section, StatusText, Toggle, api, inputClass, useAction } from "./ui";
+
+type Data = AdminClientData;
+type Settings = Data["client"];
+
+export const COMMON_TIMEZONES = [
+  "America/New_York",
+  "America/Chicago",
+  "America/Denver",
+  "America/Phoenix",
+  "America/Los_Angeles",
+  "America/Anchorage",
+  "Pacific/Honolulu",
+  "Europe/London",
+  "Asia/Kolkata",
+  "Australia/Sydney",
+];
+
+/** Time zones for a select: a fixed list first (same on server and browser), the full list after mount. */
+export function useTimezones(current: string): string[] {
+  const [all, setAll] = useState<string[]>([]);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setAll(typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : []);
+  }, []);
+  const base = COMMON_TIMEZONES.includes(current) ? COMMON_TIMEZONES : [current, ...COMMON_TIMEZONES];
+  return [...base, ...all.filter((t) => !base.includes(t))];
+}
+
+/** Admin client setup / edit (§8.3). Each section saves on its own; no deploy needed. */
+export function ClientEditor({ initial, setup }: { initial: Data; setup: boolean }) {
+  const [data, setData] = useState(initial);
+  const c = data.client;
+  const patch = async (body: Partial<Settings> & Record<string, unknown>) => {
+    const next = await api<Data & { ok: true }>(`/api/admin/clients/${c.id}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    });
+    setData(next);
+  };
+  const reload = async () => setData(await api<Data & { ok: true }>(`/api/admin/clients/${c.id}`));
+  const done = data.checklist.filter((i) => i.done).length;
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <nav aria-label="Sections" className="hidden lg:block">
+        <ul className="sticky top-20 space-y-1 text-sm">
+          {[
+            ["setup", "Setup checklist"],
+            ["basics", "Basics"],
+            ["brand", "Brand"],
+            ["services", "Services & cities"],
+            ["copy", "Copy guidance"],
+            ["workflow", "Workflow"],
+            ["platforms", "Platforms & Meta"],
+            ["team", "Team"],
+            ["templates", "Templates"],
+          ].map(([id, label]) => (
+            <li key={id}>
+              <a href={`#${id}`} className="block rounded-md px-3 py-2 hover:bg-white">
+                {label}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold">{c.name}</h1>
+            <p className="text-sm text-neutral-600">
+              Approvers: <code>/c/{c.slug}</code> · Technicians: <code>/t/{c.slug}</code>
+            </p>
+          </div>
+          <div className="flex gap-2 text-sm">
+            <Link
+              href={`/c/${c.slug}`}
+              className="min-h-10 rounded-lg border border-neutral-300 bg-white px-3 py-2 font-medium"
+            >
+              Open approver view
+            </Link>
+            <Link
+              href={`/admin/posts?client=${c.id}`}
+              className="min-h-10 rounded-lg border border-neutral-300 bg-white px-3 py-2 font-medium"
+            >
+              Posts
+            </Link>
+          </div>
+        </div>
+
+        <Section
+          id="setup"
+          title={`Setup checklist (${done} of ${data.checklist.length})`}
+          description={
+            setup ? "Client created. Work through the list; everything saves as you go." : undefined
+          }
+        >
+          <ul className="grid gap-1.5 sm:grid-cols-2">
+            {data.checklist.map((i) => (
+              <li key={i.key} className="flex items-center gap-2 text-sm">
+                <span
+                  aria-hidden
+                  className={`flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold ${
+                    i.done ? "bg-green-600 text-white" : "border-2 border-neutral-300"
+                  }`}
+                >
+                  {i.done ? "✓" : ""}
+                </span>
+                <span className={i.done ? "text-neutral-500" : "font-medium"}>{i.label}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
+
+        <BasicsSection c={c} patch={patch} />
+        <BrandSection c={c} patch={patch} />
+        <ServicesSection c={c} patch={patch} />
+        <CopySection c={c} patch={patch} />
+        <WorkflowSection c={c} patch={patch} />
+        <PlatformsSection data={data} patch={patch} reload={reload} />
+        <TeamSection data={data} reload={reload} />
+
+        <Section
+          id="templates"
+          title="Templates"
+          description="The post designs. Import the Canva SVG exports in the template editor."
+        >
+          <ul className="space-y-2 text-sm">
+            {(["A", "B"] as const).map((l) => (
+              <li key={l} className="flex items-center justify-between gap-3">
+                <span>
+                  Layout {l} {l === "B" && <span className="text-neutral-500">(used after a rejection)</span>}
+                  :{" "}
+                  <strong>{(l === "A" ? c.has_template_a : c.has_template_b) ? "set" : "not set yet"}</strong>
+                </span>
+                <Link
+                  href={`/admin/clients/${c.id}/template?layout=${l}`}
+                  className="min-h-10 rounded-lg border border-neutral-300 px-3 py-2 font-medium"
+                >
+                  Edit layout {l}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      </div>
+    </div>
+  );
+}
+
+type SectionProps = { c: Settings; patch: (b: Record<string, unknown>) => Promise<void> };
+
+function BasicsSection({ c, patch }: SectionProps) {
+  const [name, setName] = useState(c.name);
+  const [timezone, setTimezone] = useState(c.timezone);
+  const [active, setActive] = useState(c.active);
+  const zones = useTimezones(c.timezone);
+  const a = useAction();
+  return (
+    <Section id="basics" title="Basics">
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void a.run(() => patch({ name, timezone, active }).then(() => "Basics saved."));
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Business name" htmlFor="b-name">
+            <input
+              id="b-name"
+              className={inputClass}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+          <Field
+            label="Time zone"
+            htmlFor="b-tz"
+            hint="Used for the days-without-a-post tiles and daily checks."
+          >
+            <select
+              id="b-tz"
+              className={inputClass}
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+            >
+              {zones.map((t) => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <Toggle
+          id="b-active"
+          label="Active"
+          hint="Paused clients can't upload and n8n skips them."
+          checked={active}
+          onChange={setActive}
+        />
+        <SaveButton status={a.status} />
+      </form>
+    </Section>
+  );
+}
+
+function BrandSection({ c, patch }: SectionProps) {
+  const [primary, setPrimary] = useState(c.brand_primary);
+  const [secondary, setSecondary] = useState(c.brand_secondary);
+  const [phone, setPhone] = useState(c.phone_display ?? "");
+  const [website, setWebsite] = useState(c.website ?? "");
+  const a = useAction();
+  const logo = useAction();
+  return (
+    <Section
+      id="brand"
+      title="Brand"
+      description="Shown in the app headers, home-screen icons and template slots (phone, website)."
+    >
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="flex h-20 w-48 items-center justify-center rounded-lg border border-dashed border-neutral-300 bg-neutral-50">
+          {c.logo_path ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/api/admin/brand-asset?path=${encodeURIComponent(c.logo_path)}`}
+              alt={`${c.name} logo`}
+              className="max-h-16 max-w-44 object-contain"
+            />
+          ) : (
+            <span className="text-sm text-neutral-500">No logo yet</span>
+          )}
+        </div>
+        <div className="space-y-1">
+          <label className="inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-neutral-300 px-4 font-medium hover:bg-neutral-50">
+            {c.logo_path ? "Replace logo" : "Upload logo"}
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="sr-only"
+              aria-label="Logo file"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                void logo.run(async () => {
+                  const form = new FormData();
+                  form.set("file", file);
+                  form.set("kind", "logo");
+                  const up = await api<{ path: string }>(`/api/admin/clients/${c.id}/brand-upload`, {
+                    method: "POST",
+                    body: form,
+                  });
+                  await patch({ logo_path: up.path });
+                  return "Logo saved.";
+                });
+              }}
+            />
+          </label>
+          <p className="text-xs text-neutral-500">PNG with a transparent background works best.</p>
+          <StatusText status={logo.status} />
+        </div>
+      </div>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void a.run(() =>
+            patch({
+              brand_primary: primary,
+              brand_secondary: secondary,
+              phone_display: phone.trim() || null,
+              website: website.trim() || null,
+            }).then(() => "Brand saved."),
+          );
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Main colour" htmlFor="br-primary">
+            <div className="flex gap-2">
+              <input
+                type="color"
+                aria-label="Pick main colour"
+                value={primary}
+                onChange={(e) => setPrimary(e.target.value.toUpperCase())}
+                className="h-11 w-14 rounded border border-neutral-300"
+              />
+              <input
+                id="br-primary"
+                className={inputClass}
+                value={primary}
+                onChange={(e) => setPrimary(e.target.value)}
+              />
+            </div>
+          </Field>
+          <Field label="Accent colour" htmlFor="br-secondary">
+            <div className="flex gap-2">
+              <input
+                type="color"
+                aria-label="Pick accent colour"
+                value={secondary}
+                onChange={(e) => setSecondary(e.target.value.toUpperCase())}
+                className="h-11 w-14 rounded border border-neutral-300"
+              />
+              <input
+                id="br-secondary"
+                className={inputClass}
+                value={secondary}
+                onChange={(e) => setSecondary(e.target.value)}
+              />
+            </div>
+          </Field>
+          <Field label="Phone (as shown)" htmlFor="br-phone">
+            <input
+              id="br-phone"
+              className={inputClass}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="(214) 308-2287"
+            />
+          </Field>
+          <Field label="Website" htmlFor="br-web">
+            <input
+              id="br-web"
+              className={inputClass}
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+              placeholder="www.example.com"
+            />
+          </Field>
+        </div>
+        <SaveButton status={a.status} />
+      </form>
+    </Section>
+  );
+}
+
+function ServicesSection({ c, patch }: SectionProps) {
+  const [services, setServices] = useState(c.services.length ? c.services : [{ label: "", short: "" }]);
+  const [cities, setCities] = useState(c.cities.join("\n"));
+  const a = useAction();
+  const update = (i: number, key: "label" | "short", v: string) =>
+    setServices((s) => s.map((x, n) => (n === i ? { ...x, [key]: v } : x)));
+  return (
+    <Section
+      id="services"
+      title="Services & cities"
+      description="What technicians pick when they upload. The short name (3 words max) is the badge."
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void a.run(() =>
+            patch({
+              services: services.filter((s) => s.label.trim() || s.short.trim()),
+              cities: [
+                ...new Set(
+                  cities
+                    .split(/\n|,/)
+                    .map((x) => x.trim())
+                    .filter(Boolean),
+                ),
+              ],
+            }).then(() => "Services and cities saved."),
+          );
+        }}
+      >
+        <div className="space-y-2">
+          <div className="grid grid-cols-[1fr_1fr_auto] gap-2 text-xs font-semibold text-neutral-600">
+            <span>Service</span>
+            <span>Badge (short)</span>
+            <span className="sr-only">Remove</span>
+          </div>
+          {services.map((s, i) => (
+            <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2">
+              <input
+                aria-label={`Service ${i + 1}`}
+                className={inputClass}
+                value={s.label}
+                onChange={(e) => update(i, "label", e.target.value)}
+                placeholder="Water Heater Installation"
+              />
+              <input
+                aria-label={`Badge ${i + 1}`}
+                className={inputClass}
+                value={s.short}
+                onChange={(e) => update(i, "short", e.target.value)}
+                placeholder="Water Heater"
+              />
+              <button
+                type="button"
+                onClick={() => setServices((x) => x.filter((_, n) => n !== i))}
+                aria-label={`Remove service ${i + 1}`}
+                className="min-h-11 rounded-lg border border-neutral-300 px-3"
+              >
+                ×
+              </button>
+            </div>
+          ))}
+          <button
+            type="button"
+            onClick={() => setServices((s) => [...s, { label: "", short: "" }])}
+            className="min-h-10 text-sm font-semibold underline"
+          >
+            + Add a service
+          </button>
+        </div>
+        <Field label="Cities" htmlFor="sv-cities" hint="One per line (or comma-separated).">
+          <textarea
+            id="sv-cities"
+            rows={6}
+            className={`${inputClass} py-2`}
+            value={cities}
+            onChange={(e) => setCities(e.target.value)}
+          />
+        </Field>
+        <SaveButton status={a.status} />
+      </form>
+    </Section>
+  );
+}
+
+function CopySection({ c, patch }: SectionProps) {
+  const [voice, setVoice] = useState(c.brand_voice ?? "");
+  const [keywords, setKeywords] = useState(c.seo_keywords.join(", "));
+  const [hashtags, setHashtags] = useState(c.base_hashtags.join(" "));
+  const a = useAction();
+  return (
+    <Section id="copy" title="Copy guidance" description="n8n gives this to the AI that writes captions.">
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void a.run(() =>
+            patch({
+              brand_voice: voice.trim() || null,
+              seo_keywords: keywords
+                .split(",")
+                .map((k) => k.trim())
+                .filter(Boolean),
+              base_hashtags: hashtags
+                .split(/[\s,]+/)
+                .map((h) => h.trim())
+                .filter(Boolean)
+                .map((h) => (h.startsWith("#") ? h : `#${h}`)),
+            }).then(() => "Copy guidance saved."),
+          );
+        }}
+      >
+        <Field label="Brand voice" htmlFor="cp-voice">
+          <textarea
+            id="cp-voice"
+            rows={3}
+            className={`${inputClass} py-2`}
+            value={voice}
+            onChange={(e) => setVoice(e.target.value)}
+            placeholder="Friendly, local and straightforward. No hype."
+          />
+        </Field>
+        <Field label="SEO keywords" htmlFor="cp-kw" hint="Comma-separated.">
+          <input
+            id="cp-kw"
+            className={inputClass}
+            value={keywords}
+            onChange={(e) => setKeywords(e.target.value)}
+          />
+        </Field>
+        <Field
+          label="Hashtags on every post"
+          htmlFor="cp-tags"
+          hint="Space-separated, e.g. #plumbing #plumber"
+        >
+          <input
+            id="cp-tags"
+            className={inputClass}
+            value={hashtags}
+            onChange={(e) => setHashtags(e.target.value)}
+          />
+        </Field>
+        <SaveButton status={a.status} />
+      </form>
+    </Section>
+  );
+}
+
+function WorkflowSection({ c, patch }: SectionProps) {
+  const [v, setV] = useState({
+    max_pending: c.max_pending,
+    max_attempts: c.max_attempts,
+    reminder_hours: c.reminder_hours,
+    auto_scrap_hours: c.auto_scrap_hours,
+    amber_days: c.amber_days,
+    red_days: c.red_days,
+    nudge_audience: c.nudge_audience,
+    show_raw_photo: c.show_raw_photo,
+  });
+  const a = useAction();
+  const num = (key: keyof typeof v, label: string, hint: string, min = 1) => (
+    <Field label={label} htmlFor={`wf-${key}`} hint={hint}>
+      <input
+        id={`wf-${key}`}
+        type="number"
+        min={min}
+        className={inputClass}
+        value={v[key] as number}
+        onChange={(e) => setV((x) => ({ ...x, [key]: Number(e.target.value) }))}
+      />
+    </Field>
+  );
+  return (
+    <Section
+      id="workflow"
+      title="Workflow"
+      description="Defaults from the brief (§13); change them per client."
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void a.run(() => patch(v).then(() => "Workflow saved."));
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {num("max_pending", "Posts awaiting approval at once", "Default 3")}
+          {num("max_attempts", "Versions before scrapping", "Default 2 (v1 + one redesign)")}
+          {num("reminder_hours", "Reminder after (hours)", "Default 24")}
+          {num("auto_scrap_hours", "Auto-scrap after (hours)", "Default 72")}
+          {num("amber_days", "Tile turns amber at (days)", "Default 3")}
+          {num("red_days", "Tile turns red at (days)", "Default 7")}
+          <Field label="Nudge when there's a posting gap" htmlFor="wf-nudge">
+            <select
+              id="wf-nudge"
+              className={inputClass}
+              value={v.nudge_audience}
+              onChange={(e) =>
+                setV((x) => ({ ...x, nudge_audience: e.target.value as typeof x.nudge_audience }))
+              }
+            >
+              <option value="both">Approvers and technicians</option>
+              <option value="approvers">Approvers only</option>
+              <option value="techs">Technicians only</option>
+            </select>
+          </Field>
+        </div>
+        <Toggle
+          id="wf-raw"
+          label="Approvers can view the original photo"
+          checked={v.show_raw_photo}
+          onChange={(b) => setV((x) => ({ ...x, show_raw_photo: b }))}
+        />
+        <SaveButton status={a.status} />
+      </form>
+    </Section>
+  );
+}
+
+function PlatformsSection({
+  data,
+  patch,
+  reload,
+}: {
+  data: Data;
+  patch: SectionProps["patch"];
+  reload: () => Promise<void>;
+}) {
+  const c = data.client;
+  const m = data.meta;
+  const [pageId, setPageId] = useState(m.fb_page_id ?? "");
+  const [token, setToken] = useState("");
+  const toggles = useAction();
+  const meta = useAction();
+  return (
+    <Section
+      id="platforms"
+      title="Platforms & Meta"
+      description="Where approved posts go. Publishing needs a verified Meta connection."
+    >
+      <div className="grid gap-1 sm:grid-cols-3">
+        <Toggle
+          id="pl-fb"
+          label="Facebook"
+          checked={c.post_to_fb}
+          onChange={(b) => void toggles.run(() => patch({ post_to_fb: b }).then(() => "Saved."))}
+        />
+        <Toggle
+          id="pl-ig"
+          label="Instagram"
+          checked={c.post_to_ig}
+          onChange={(b) => void toggles.run(() => patch({ post_to_ig: b }).then(() => "Saved."))}
+        />
+        <Toggle
+          id="pl-gbp"
+          label="Google Business"
+          hint="Tile only; posting comes later."
+          checked={c.gbp_enabled}
+          onChange={(b) => void toggles.run(() => patch({ gbp_enabled: b }).then(() => "Saved."))}
+        />
+      </div>
+      <StatusText status={toggles.status} />
+
+      <div
+        className={`rounded-xl border p-4 ${m.connected ? "border-green-300 bg-green-50" : "border-neutral-200 bg-neutral-50"}`}
+      >
+        {m.connected ? (
+          <div className="space-y-1 text-sm">
+            <p className="font-semibold text-green-900">Connected to {m.page_name}</p>
+            <p>
+              Instagram: {m.ig_username ? `@${m.ig_username}` : <strong>no business account linked</strong>} ·
+              Page ID {m.fb_page_id}
+            </p>
+            <p className="text-neutral-600">
+              Token {m.token_hint} · verified {m.verified_at ? new Date(m.verified_at).toLocaleString() : ""}
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-neutral-700">
+            Not connected. Paste the Page ID and a system-user token, then verify.
+          </p>
+        )}
+      </div>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void meta.run(async () => {
+            const r = await api<{ warning: string | null }>(`/api/admin/clients/${c.id}/meta`, {
+              method: "PUT",
+              body: JSON.stringify({ fb_page_id: pageId, token }),
+            });
+            setToken("");
+            await reload();
+            return r.warning ?? "Verified and saved.";
+          });
+        }}
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Facebook Page ID" htmlFor="mt-page">
+            <input
+              id="mt-page"
+              inputMode="numeric"
+              className={inputClass}
+              value={pageId}
+              onChange={(e) => setPageId(e.target.value)}
+            />
+          </Field>
+          <Field
+            label="System-user access token"
+            htmlFor="mt-token"
+            hint="Saved securely and never shown again."
+          >
+            <input
+              id="mt-token"
+              type="password"
+              autoComplete="off"
+              className={inputClass}
+              value={token}
+              onChange={(e) => setToken(e.target.value)}
+              placeholder={m.token_hint ?? ""}
+            />
+          </Field>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <SaveButton status={meta.status} disabled={!pageId || token.length < 20}>
+            Verify and save
+          </SaveButton>
+          {m.connected && (
+            <button
+              type="button"
+              onClick={() =>
+                void meta.run(async () => {
+                  if (!confirm("Disconnect Meta? Publishing stops until it's connected again."))
+                    return "Cancelled.";
+                  await api(`/api/admin/clients/${c.id}/meta`, { method: "DELETE" });
+                  await reload();
+                  return "Disconnected.";
+                })
+              }
+              className="min-h-11 text-sm font-semibold text-red-700 underline"
+            >
+              Disconnect
+            </button>
+          )}
+        </div>
+      </form>
+    </Section>
+  );
+}
+
+function TeamSection({ data, reload }: { data: Data; reload: () => Promise<void> }) {
+  const c = data.client;
+  const router = useRouter();
+  const [pin, setPin] = useState("");
+  const [techName, setTechName] = useState("");
+  const [invite, setInvite] = useState({ display_name: "", email: "", role: "approver" });
+  const pinA = useAction();
+  const techA = useAction();
+  const inviteA = useAction();
+  const rowA = useAction();
+  return (
+    <Section
+      id="team"
+      title="Team"
+      description="Technicians log in with their name and the team PIN. Approvers log in by email."
+    >
+      <form
+        className="space-y-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void pinA.run(async () => {
+            await api(`/api/admin/clients/${c.id}/pin`, { method: "POST", body: JSON.stringify({ pin }) });
+            setPin("");
+            await reload();
+            return data.pin_set ? "PIN changed. Technicians must log in again." : "PIN set.";
+          });
+        }}
+      >
+        <Field
+          label={data.pin_set ? "Change team PIN" : "Set team PIN"}
+          htmlFor="tm-pin"
+          hint="4–8 digits. Changing it logs every technician out."
+        >
+          <div className="flex gap-2">
+            <input
+              id="tm-pin"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={8}
+              className={`${inputClass} max-w-48`}
+              value={pin}
+              onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+            />
+            <SaveButton status={pinA.status} disabled={pin.length < 4}>
+              {data.pin_set ? "Change PIN" : "Set PIN"}
+            </SaveButton>
+          </div>
+        </Field>
+      </form>
+
+      <div className="space-y-2">
+        <h3 className="font-semibold">Technicians</h3>
+        {data.techs.length === 0 && <p className="text-sm text-neutral-500">No technicians yet.</p>}
+        <ul className="divide-y divide-neutral-100 rounded-lg border border-neutral-200">
+          {data.techs.map((t) => (
+            <li key={t.id} className="flex items-center justify-between gap-3 px-3 py-2">
+              <span className={t.active ? "" : "text-neutral-400 line-through"}>{t.name}</span>
+              <button
+                type="button"
+                onClick={() =>
+                  void rowA.run(async () => {
+                    await api(`/api/admin/techs/${t.id}`, {
+                      method: "PATCH",
+                      body: JSON.stringify({ active: !t.active }),
+                    });
+                    await reload();
+                    return t.active ? `${t.name} deactivated.` : `${t.name} reactivated.`;
+                  })
+                }
+                className="min-h-10 text-sm font-semibold underline"
+              >
+                {t.active ? "Deactivate" : "Reactivate"}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void techA.run(async () => {
+              await api(`/api/admin/clients/${c.id}/techs`, {
+                method: "POST",
+                body: JSON.stringify({ name: techName }),
+              });
+              setTechName("");
+              await reload();
+              return "Technician added.";
+            });
+          }}
+        >
+          <input
+            aria-label="New technician name"
+            className={inputClass}
+            value={techName}
+            onChange={(e) => setTechName(e.target.value)}
+            placeholder="Jose Ramirez"
+          />
+          <SaveButton status={techA.status} disabled={!techName.trim()}>
+            Add
+          </SaveButton>
+        </form>
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="font-semibold">Approvers</h3>
+        {data.members.length === 0 && (
+          <p className="text-sm text-neutral-500">No approvers yet. Invite someone below.</p>
+        )}
+        <ul className="divide-y divide-neutral-100 rounded-lg border border-neutral-200">
+          {data.members.map((m) => (
+            <li key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2 text-sm">
+              <span>
+                <strong>{m.display_name ?? m.email}</strong>{" "}
+                <span className="text-neutral-500">{m.email}</span>{" "}
+                {m.role === "admin" && (
+                  <span className="rounded bg-neutral-100 px-1.5 text-xs">client admin</span>
+                )}
+              </span>
+              <span className="flex items-center gap-3">
+                <label className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={m.notify_email_fallback}
+                    onChange={(e) =>
+                      void rowA.run(async () => {
+                        await api(`/api/admin/members/${m.id}`, {
+                          method: "PATCH",
+                          body: JSON.stringify({ notify_email_fallback: e.target.checked }),
+                        });
+                        await reload();
+                      })
+                    }
+                  />
+                  Email if no push
+                </label>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void rowA.run(async () => {
+                      if (!confirm(`Remove ${m.display_name ?? m.email}'s access to ${c.name}?`))
+                        return "Cancelled.";
+                      await api(`/api/admin/members/${m.id}`, { method: "DELETE" });
+                      await reload();
+                      router.refresh();
+                      return "Access removed.";
+                    })
+                  }
+                  className="min-h-10 font-semibold text-red-700 underline"
+                >
+                  Remove
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <StatusText status={rowA.status} />
+        <form
+          className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto]"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void inviteA.run(async () => {
+              const r = await api<{ invited: boolean }>(`/api/admin/clients/${c.id}/members`, {
+                method: "POST",
+                body: JSON.stringify(invite),
+              });
+              setInvite({ display_name: "", email: "", role: "approver" });
+              await reload();
+              return r.invited ? "Invite email sent." : "They already had an account; access added.";
+            });
+          }}
+        >
+          <input
+            aria-label="Approver name"
+            className={inputClass}
+            value={invite.display_name}
+            onChange={(e) => setInvite((x) => ({ ...x, display_name: e.target.value }))}
+            placeholder="Name"
+          />
+          <input
+            aria-label="Approver email"
+            type="email"
+            className={inputClass}
+            value={invite.email}
+            onChange={(e) => setInvite((x) => ({ ...x, email: e.target.value }))}
+            placeholder="owner@business.com"
+          />
+          <select
+            aria-label="Role"
+            className={inputClass}
+            value={invite.role}
+            onChange={(e) => setInvite((x) => ({ ...x, role: e.target.value }))}
+          >
+            <option value="approver">Approver</option>
+            <option value="admin">Client admin</option>
+          </select>
+          <SaveButton status={inviteA.status} disabled={!invite.email || !invite.display_name}>
+            Invite
+          </SaveButton>
+        </form>
+      </div>
+    </Section>
+  );
+}

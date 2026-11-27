@@ -320,7 +320,9 @@ Prefer: resolution=merge-duplicates
 | A tech creates a post | `post_queued` (it may arrive twice for the same post if the phone retried; claiming is idempotent) |
 | An approver decides, once the 5-second undo window has passed | `decision` (only when the action isn't `ignore`) |
 | An approver taps Refresh on the tiles | `sync_platforms` (at most once every 10 minutes per client) |
-| An admin retries a failed post | `retry` |
+| An admin retries a failed post (All posts → Retry) | `retry` |
+| An admin re-queues a failed or scrapped post (Re-queue) | `post_queued` |
+| An admin force-scraps a post (Force scrap) | `decision` with `action: "scrap"` and the reason as `note` |
 
 **Retries:**
 - **Attempts:** 3, sent after the response, with backoff 0 s, 0.5 s and 1.5 s, and a 5 s timeout each.
@@ -367,6 +369,7 @@ The values are in the Vercel project settings and the app's local `.env.local`; 
 ## 5. Testing
 
 - **Create a test post:**
+  - From the admin: Admin → Tools → *Create a test post*.
   - As a tech: log in at `/t/atp` ("Test Tech", the team PIN) and upload a photo.
   - From a script: `npx tsx scripts/seed-test-posts.ts --client atp --pending 1`, which uses the same RPCs. `--clean` removes all test posts.
 - **Mock mode** (`N8N_MOCK=true`): the app plays n8n in-process. Admin → Clients → **Simulate n8n** runs the sweeper and the other steps on demand and shows the event log.
@@ -378,8 +381,8 @@ The values are in the Vercel project settings and the app's local `.env.local`; 
 
 ## 6. Known limitations and TODOs
 
-- **Stuck publishing:** a post left in `publishing` with `publish_started_at` set (n8n crashed mid-publish) is not retried automatically, because that risks a double post. An admin should check Facebook/Instagram, then `mark_posted`/`mark_failed` and retry if needed. (The admin "All posts" actions arrive in Phase 7.)
+- **Stuck publishing:** a post left in `publishing` with `publish_started_at` set (n8n crashed mid-publish) is not retried automatically, because that risks a double post. An admin should check Facebook/Instagram, then `mark_posted`/`mark_failed` and retry if needed. Admin → All posts → the post shows its timeline and the Retry / Re-queue / Force scrap buttons.
 - **Platform admins:** they get no push or email notifications unless they're also members of the client.
 - **Google Business Profile:** posting is out of scope. The tile reads `platform_status` for `gbp`, and only when `gbp_enabled`.
-- **Base URL:** this is the vercel.app address until a custom domain is attached (Phase 7). If it changes, update n8n's base URL.
+- **Base URL:** this is the vercel.app address until a custom domain is attached (steps in `docs/DECISIONS.md` D75). If it changes, update n8n's base URL.
 - **Pending on real devices:** push delivery on real phones (Android, iPhone installed app) and desktop Chrome. The server side is verified by `npm run test:live`.

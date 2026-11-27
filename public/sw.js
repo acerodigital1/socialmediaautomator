@@ -3,7 +3,9 @@
  * - Never caches /api or /auth.
  * - Push: shows the notification; click focuses an open tab or opens the deep link.
  */
-const VERSION = "v1";
+const VERSION = "v2";
+// In development the build serves changing files under the same URLs, so never cache them there.
+const DEV = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname);
 const SHELL_CACHE = `acero-shell-${VERSION}`;
 const ASSET_CACHE = `acero-assets-${VERSION}`;
 const PRECACHE = ["/offline", "/icons/icon-192.png", "/icons/badge-96.png"];
@@ -33,8 +35,8 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) return;
 
-  // Hashed, immutable build assets and icons: cache-first.
-  if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
+  // Hashed, immutable build assets and icons: cache-first (production only).
+  if (!DEV && (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/"))) {
     event.respondWith(
       caches.open(ASSET_CACHE).then(async (cache) => {
         const hit = await cache.match(req);
