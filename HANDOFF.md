@@ -2,7 +2,37 @@
 
 This is the contract the n8n workflows are built against (brief §11, §18). Every example below is a **real request and response**, captured on 2026-11-27 from the app and the Supabase project. Secrets are redacted.
 
-> **Status:** written in Phase 6. Phase 7 will update the base URL (custom domain), the onboarding notes and the TODOs.
+> **Status:** the n8n side is built: workflow **"Acero Posts automation"** in the Acero n8n account. It uses the job endpoints in §0, which wrap everything below. Sections 1–3 remain the underlying contract (and what the job endpoints do internally).
+
+---
+
+## 0. The workflow as built (job endpoints)
+
+n8n does three things: run the schedule, write the copy with AI, and tell the app when to publish. The app does all database work **and the Facebook/Instagram posting** (so the Meta token never leaves the app).
+
+| Trigger | Runs | n8n → app |
+|---|---|---|
+| Webhook `POST /webhook/acero-posts` (header auth `x-sa-secret = N8N_WEBHOOK_SECRET`) | each app event (§3) | `POST /api/internal/jobs {"event": <the event body>}` |
+| Every 30 minutes | 1,440 / month | `POST /api/internal/jobs {"sweep": true}` |
+| Daily 7:00 America/Chicago | 30 / month | `POST /api/internal/jobs {"daily": true}` |
+
+`/jobs` answers `{ ok, jobs: Job[], summary? }`. Each job is one of:
+
+```jsonc
+{ "type": "generate", "post_id": "…", "client_id": "…", "attempt": 1,
+  "photo_url": "<signed, 1 h>", "system": "<writing rules>", "prompt": "<job, client voice, keywords, v2 notes>" }
+{ "type": "publish", "post_id": "…", "client_id": "…" }
+```
+
+- **generate** → AI (image + `system` + `prompt`, JSON answer) → `POST /api/internal/post/:id/generated {"copy": <the model's answer, any shape>}`, or `{"error": "<message>"}` if the AI step failed. The app checks and normalises the copy (base hashtags first, badge = service short name, limits), then `set_copy` → render → `mark_pending` → notify. A repeat call is ignored.
+- **publish** → `POST /api/internal/post/:id/publish` (no body). The app takes the lock (`mark_publishing`; a second call answers `skipped`), posts to Facebook and/or Instagram, records `posted`/`failed`, updates `platform_status`, notifies, then claims the next queued photos and returns them as `jobs` for n8n to write.
+- **sweep** (in the app): `auto_scrap_stale`, claim, regenerate missed posts (generating, no copy, started > 5 min ago), return publish jobs for approved posts nobody started, reminders.
+- **daily** (in the app): reads each platform's last post from the Graph API into `platform_status` (`source: "api"`), then one "No {platform} post in N days" nudge per client when a platform is at or past `amber_days`.
+- **sync_platforms** event: the app does the Graph read itself and returns no jobs.
+
+**Run budget** (n8n Starter, 2,500/month): 1,470 fixed + about 2 per post (`post_queued` + `decision`; a rejection adds 1). About 300 posts a month fit.
+
+The writing rules live in `lib/n8n/copy-prompt.ts` (tested); change them there, not in n8n. Per-client voice, keywords and hashtags are in Admin.
 
 ---
 
@@ -329,7 +359,7 @@ Prefer: resolution=merge-duplicates
 - **Not retried:** 4xx answers, except 408 and 429.
 - **On final failure:** a `post_events` row is written with `type = 'dispatch_failed'` and `data = {event, attempts, error}`.
 
-**Webhooks only speed things up.** The 5-minute sweeper (below) must catch anything missed, so **reply quickly with 200** and do the work asynchronously.
+**Webhooks only speed things up.** The sweeper (below; every 30 minutes as built) must catch anything missed, so **reply quickly with 200** and do the work asynchronously.
 
 ### What each event should do (what the mock in `lib/n8n/mock.ts` does)
 
@@ -343,7 +373,7 @@ Prefer: resolution=merge-duplicates
 | `sync_platforms` | read the latest Page post and IG media from the Graph API → upsert `platform_status` (`source: "api"`) |
 | `retry` | post `generating` → generate; post `publishing` → publish |
 
-### Sweeper: every 5 minutes, for each active client (§11.4)
+### Sweeper: for each active client (§11.4; every 30 minutes as built, see §0)
 
 1. `auto_scrap_stale(client)`.
 2. `claim_next_posts(client)` → generate each claimed post.

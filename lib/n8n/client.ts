@@ -5,7 +5,7 @@ import { N8nEvent } from "./events";
 /**
  * Sends an event to n8n (§11.2): POST N8N_WEBHOOK_URL with header x-sa-secret, retried 3 times
  * with backoff. If every attempt fails, a post_events row of type dispatch_failed is written.
- * Webhooks only speed things up: n8n's 5-minute sweeper picks up anything missed (§11.4).
+ * Webhooks only speed things up: n8n's sweeper (every 30 minutes) picks up anything missed (§11.4).
  *
  * With N8N_MOCK=true the event goes to the in-process simulator instead (§14, Phase 6).
  */

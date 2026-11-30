@@ -301,3 +301,21 @@ Names come from the reply, then this client's `members`, then the names stored i
 **D74: The service worker doesn't cache build files on localhost.** In development the build serves changing files under the same URLs, so cache-first served stale CSS (a missing Tailwind class). Cache-first for `/_next/static` and `/icons` now applies only off localhost, and `VERSION` went to `v2` to clear old caches.
 
 **D75: Custom domain.** The app runs on the vercel.app address. To move to a custom domain: add it in Vercel, set `NEXT_PUBLIC_APP_URL` and redeploy, add `https://<domain>/**` to Supabase Redirect URLs, and update n8n's base URL. Installed phone apps and push subscriptions are tied to the old address, so users reinstall and turn notifications on again.
+
+## Going live: the n8n build
+
+**D76: n8n runs on a 2,500-runs-a-month budget (Deepak's Starter plan).** One workflow, three triggers: app events, a sweep every 30 minutes (1,440 runs) and a daily run at 7:00 Central (30 runs). About 2 runs per post on top, so roughly 300 posts a month fit. Generate and publish happen inside the run that started them (no sub-workflows), and publishing returns the next claimed photos so they're written in the same run.
+
+**D77: The app does the bookkeeping and the posting; n8n does the schedule and the AI.** The brief put publishing in n8n, but n8n's Code node can't make web requests, and building Facebook + Instagram (container, wait, publish) out of HTTP nodes would be fragile and hard to test. So:
+- `POST /api/internal/jobs` plans the work; `/post/:id/generated` takes the AI answer; `/post/:id/publish` posts (all with `x-sa-secret`).
+- The Meta token never leaves the app and the database; n8n needs only the app secret and an AI key.
+- Publishing has unit tests with a fake Graph API (`tests/unit/meta-publish.test.ts`).
+- The RPC contract (HANDOFF §2) is unchanged; the job endpoints call it with actor `n8n`.
+
+**D78: The writing rules live in the app** (`lib/n8n/copy-prompt.ts`). The prompt includes the client's voice, SEO keywords and phone, and on version 2 the rejected copy and the approver's note. The answer is checked and normalised: base hashtags always first, case-insensitive de-duplication, city and service tags added, badge = the service's short name, no hashtags in the caption, headline ≤ 60, caption ≤ 700. It accepts the model's answer in any shape n8n hands over (object, JSON text in a code fence, or the OpenAI Responses structure). A refusal or unusable answer marks the post failed with the reason; an admin can retry.
+
+**D79: AI model.** The n8n node uses OpenAI `gpt-4.1-mini` with image detail "low" (cheap, fast, good enough to describe a job photo), on n8n's free AI credits to start. Switch the node's credential to your own OpenAI key for production; the model can be changed in the node without touching the app.
+
+**D80: Platform sync is done by the app** (daily and on the Refresh tap): the latest Page post and Instagram media from the Graph API. The Page token is fetched from the system-user token each time.
+
+**D81: Privacy policy** at `/privacy` (public), with data-deletion instructions at `/privacy#data-deletion`, for publishing the Meta app.
