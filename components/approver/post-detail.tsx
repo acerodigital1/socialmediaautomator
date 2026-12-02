@@ -17,6 +17,7 @@ const STATUS_TEXT: Record<string, string> = {
   queued: "Waiting in the queue to be designed.",
   generating: "A new version is being designed. We'll notify you when it's ready.",
   publishing: "Approved. Publishing to Facebook and Instagram now.",
+  needs_fix: "Sent back to the technician to fix. It comes back here once they're done.",
   posted: "Posted.",
   scrapped: "Scrapped.",
   failed: "Publishing hit a problem. Our team has been notified.",
@@ -146,10 +147,11 @@ export function PostDetail({
       <RejectDialog
         open={rejecting}
         finalVersion={post.attempt >= client.max_attempts}
+        techName={post.tech_name}
         onCancel={() => setRejecting(false)}
-        onConfirm={(note) => {
+        onConfirm={(note, target) => {
           setRejecting(false);
-          decisions.schedule(post, "REJECT", note);
+          decisions.schedule(post, target === "tech" ? "FIX" : "REJECT", note);
         }}
       />
       <ToastView

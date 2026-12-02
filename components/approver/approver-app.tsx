@@ -18,7 +18,7 @@ import { timeAgo } from "@/lib/time";
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { ApproverHeader, type SwitcherClient } from "./approver-header";
 import { PostCard } from "./post-card";
-import { RejectDialog } from "./reject-dialog";
+import { RejectDialog, type RejectTarget } from "./reject-dialog";
 import { PlatformTiles } from "./tiles";
 import { NotificationCard } from "@/components/pwa/notification-card";
 
@@ -193,6 +193,7 @@ export function ApproverApp(props: {
       pending: lists.pending.filter((p) => decisions.hidden.get(p.id) !== p.attempt),
       posted: lists.posted,
       scrapped: lists.scrapped,
+      fixing: lists.fixing.filter((p) => !lists.pending.some((q) => q.id === p.id)),
     }),
     [lists, decisions.hidden],
   );
@@ -212,8 +213,8 @@ export function ApproverApp(props: {
     (post: ApproverPost, caption: string | null = null) => decisions.schedule(post, "APPROVE", null, caption),
     [decisions],
   );
-  const confirmReject = (note: string | null) => {
-    if (rejecting) decisions.schedule(rejecting, "REJECT", note);
+  const confirmReject = (note: string | null, target: RejectTarget) => {
+    if (rejecting) decisions.schedule(rejecting, target === "tech" ? "FIX" : "REJECT", note);
     setRejecting(null);
   };
 
@@ -357,6 +358,8 @@ export function ApproverApp(props: {
 
         {help && <ShortcutHelp onClose={() => setHelp(false)} />}
 
+        {tab === "pending" && visible.fixing.length > 0 && <WithTechnician posts={visible.fixing} />}
+
         {current.length === 0 ? (
           <EmptyState tab={tab} />
         ) : (
@@ -428,6 +431,7 @@ export function ApproverApp(props: {
       <RejectDialog
         open={!!rejecting}
         finalVersion={!!rejecting && rejecting.attempt >= client.max_attempts}
+        techName={rejecting?.tech_name ?? null}
         onCancel={() => setRejecting(null)}
         onConfirm={confirmReject}
       />
@@ -563,6 +567,34 @@ function ThumbGrid({
         );
       })}
     </ul>
+  );
+}
+
+/** Posts sent back to the technician, waiting for their fix. */
+function WithTechnician({ posts }: { posts: ApproverPost[] }) {
+  return (
+    <section
+      aria-labelledby="with-tech-h"
+      className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3"
+    >
+      <h2 id="with-tech-h" className="text-sm font-bold text-amber-950">
+        With the technician ({posts.length})
+      </h2>
+      <ul className="space-y-1.5">
+        {posts.map((p) => (
+          <li key={p.id} className="text-sm text-amber-950">
+            <span className="font-semibold">
+              {p.service_label} in {p.city}
+            </span>
+            {p.tech_name && <> · {p.tech_name}</>}
+            {p.fix_requested_at && (
+              <span className="text-amber-800"> · sent {timeAgo(p.fix_requested_at)}</span>
+            )}
+            {p.fix_note && <span className="block text-amber-900">“{p.fix_note}”</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

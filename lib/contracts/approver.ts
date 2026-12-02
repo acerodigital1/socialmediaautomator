@@ -3,7 +3,8 @@ import { z } from "zod";
 /** POST /api/posts/:id/decision (§11.3) */
 export const DecisionRequest = z
   .object({
-    decision: z.enum(["APPROVE", "REJECT"]),
+    /** FIX = send back to the technician who took the photo (note required). */
+    decision: z.enum(["APPROVE", "REJECT", "FIX"]),
     note: z.string().trim().max(1000).optional().nullable(),
     /** Approve only: edited caption (DECISIONS D5). */
     caption: z.string().trim().min(1).max(2200).optional().nullable(),
@@ -12,7 +13,8 @@ export const DecisionRequest = z
 export type DecisionRequest = z.infer<typeof DecisionRequest>;
 
 export const DecisionResponse = z.object({
-  action: z.enum(["publish", "regenerate", "scrap", "ignore"]),
+  action: z.enum(["publish", "regenerate", "scrap", "fix", "ignore"]),
+  tech_id: z.string().nullable().optional(),
   reason: z.string().optional(),
   status: z.string().optional(),
   decided_by: z.string().nullable().optional(),
@@ -50,6 +52,33 @@ export const HistoryEntry = z.discriminatedUnion("kind", [
     edited_by: z.string().nullable(),
     edited_by_name: z.string().nullable(),
     edited_at: z.string(),
+  }),
+  z.object({
+    kind: z.literal("fix_requested"),
+    attempt: z.number(),
+    layout: z.enum(["A", "B"]),
+    headline: z.string().nullable(),
+    caption: z.string().nullable(),
+    design_url: z.string().nullable(),
+    service_label: z.string().nullable().optional(),
+    city: z.string().nullable().optional(),
+    requested_by: z.string().nullable(),
+    requested_by_name: z.string().nullable(),
+    note: z.string().nullable(),
+    requested_at: z.string(),
+  }),
+  z.object({
+    kind: z.literal("fix_submitted"),
+    tech_id: z.string().nullable(),
+    tech_name: z.string().nullable(),
+    note: z.string().nullable(),
+    request_note: z.string().nullable().optional(),
+    new_photo: z.boolean(),
+    service_before: z.string().nullable().optional(),
+    service_after: z.string().nullable().optional(),
+    city_before: z.string().nullable().optional(),
+    city_after: z.string().nullable().optional(),
+    submitted_at: z.string(),
   }),
 ]);
 export type HistoryEntry = z.infer<typeof HistoryEntry>;

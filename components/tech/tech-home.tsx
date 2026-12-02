@@ -404,7 +404,7 @@ export function TechHome({
             onRetry={(id) => void queue.retryNow(id)}
             onRemove={(id) => void queue.remove(id)}
           />
-          <MyUploads lastSent={snapshot.lastSent} />
+          <MyUploads lastSent={snapshot.lastSent} client={client} />
         </div>
       </div>
     </main>

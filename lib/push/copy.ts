@@ -9,14 +9,20 @@ export const NOTIFY_TYPES = [
   "reminder",
   "nudge_gap",
   "publish_failed",
+  "fix_requested",
 ] as const;
 export type NotifyType = (typeof NOTIFY_TYPES)[number];
 
-export type NotifyVars = { platform?: string; days?: number; hours?: number };
+export type NotifyVars = { platform?: string; days?: number; hours?: number; note?: string };
 
 export type NotificationPayload = { title: string; body: string; url: string; tag: string };
 
-export const POST_TYPES: ReadonlySet<NotifyType> = new Set(["post_ready", "post_v2_ready", "publish_failed"]);
+export const POST_TYPES: ReadonlySet<NotifyType> = new Set([
+  "post_ready",
+  "post_v2_ready",
+  "publish_failed",
+  "fix_requested",
+]);
 
 export function buildNotification(input: {
   type: NotifyType;
@@ -66,6 +72,17 @@ export function buildNotification(input: {
         body: "Upload a job photo to keep it fresh.",
         url: input.recipient === "tech" ? `/t/${slug}` : `/c/${slug}`,
         tag: `nudge-${slug}`,
+      };
+    case "fix_requested":
+      return {
+        title: `Fix needed: ${service} in ${city}`,
+        body: vars.note
+          ? vars.note.length > 140
+            ? `${vars.note.slice(0, 139)}…`
+            : vars.note
+          : "Tap to see what to change.",
+        url: `/t/${slug}`,
+        tag: `fix-${postId}`,
       };
     case "publish_failed":
       return {

@@ -5,6 +5,7 @@ import { jsonError } from "@/lib/api/respond";
 import { requireUserApi } from "@/lib/auth/user-api";
 import { DecisionRequest, DecisionResponse } from "@/lib/contracts/approver";
 import { sendEvent } from "@/lib/n8n/client";
+import { notifyClient } from "@/lib/push/notify";
 
 export const runtime = "nodejs";
 
@@ -21,7 +22,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/post
 
   const body = DecisionRequest.safeParse(await request.json().catch(() => null));
   if (!body.success)
-    return jsonError(400, "invalid_request", "Send { decision: 'APPROVE' | 'REJECT', note? }.");
+    return jsonError(400, "invalid_request", "Send { decision: 'APPROVE' | 'REJECT' | 'FIX', note? }.");
   if (!(await rateLimit(`decision:${auth.user.id}`, 60, 60))) {
     return jsonError(429, "rate_limited", "Too many decisions in a minute. Wait a moment.");
   }
@@ -47,6 +48,30 @@ export async function POST(request: Request, { params }: RouteContext<"/api/post
   }
 
   const result = DecisionResponse.parse(data);
+  if (result.action === "fix") {
+    // Straight to the technician's phone; n8n isn't involved until the fix comes back.
+    const { data: post } = await auth.supabase
+      .from("posts")
+      .select("client_id")
+      .eq("id", id.data)
+      .maybeSingle<{ client_id: string }>();
+    if (post) {
+      after(() =>
+        notifyClient(
+          {
+            client_id: post.client_id,
+            audience: "techs",
+            type: "fix_requested",
+            post_id: id.data,
+            tech_id: result.tech_id ?? undefined,
+            vars: { note: note ?? undefined },
+          },
+          `user:${auth.user.id}`,
+        ).catch((e) => console.error("[decision] fix notify", (e as Error).message)),
+      );
+    }
+    return NextResponse.json(result);
+  }
   if (result.action !== "ignore") {
     const { data: post } = await auth.supabase
       .from("posts")

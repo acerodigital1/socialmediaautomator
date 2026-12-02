@@ -35,6 +35,7 @@ type PostRow = {
   city: string;
   service_label: string;
   photo_path: string;
+  history: unknown[] | null;
 };
 type ClientRow = {
   slug: string;
@@ -59,7 +60,9 @@ export async function renderPost(
   const db = createSupabaseServiceClient();
   const { data: post } = await db
     .from("posts")
-    .select("id, client_id, status, attempt, layout, headline, badge, city, service_label, photo_path")
+    .select(
+      "id, client_id, status, attempt, layout, headline, badge, city, service_label, photo_path, history",
+    )
     .eq("id", postId)
     .maybeSingle<PostRow>();
   if (!post) throw new PipelineError(404, "post_not_found", "No post with that id.");
@@ -116,7 +119,12 @@ export async function renderPost(
     throw err;
   }
 
-  const designPath = `${client!.slug}/${post.id}-v${post.attempt}-${layout}.jpg`;
+  // After a technician's fix the versions start again at 1: a -f<n> suffix keeps the earlier
+  // designs (shown in the history) from being overwritten.
+  const fixes = ((post.history ?? []) as { kind?: string }[]).filter(
+    (h) => h.kind === "fix_submitted",
+  ).length;
+  const designPath = `${client!.slug}/${post.id}-v${post.attempt}-${layout}${fixes ? `-f${fixes}` : ""}.jpg`;
   const up = await db.storage
     .from("designs")
     .upload(designPath, result.jpeg, { contentType: "image/jpeg", upsert: true, cacheControl: "3600" });

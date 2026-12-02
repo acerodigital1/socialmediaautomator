@@ -6,7 +6,7 @@ import type { ApproverPost } from "./types";
 
 export const UNDO_MS = 5000;
 
-export type Decision = "APPROVE" | "REJECT";
+export type Decision = "APPROVE" | "REJECT" | "FIX";
 type Scheduled = {
   post: ApproverPost;
   decision: Decision;
@@ -107,7 +107,12 @@ export function useDecisions(opts: {
         postId: post.id,
         decision,
         until,
-        label: decision === "APPROVE" ? "Approved. Publishing in 5 seconds." : "Rejected.",
+        label:
+          decision === "APPROVE"
+            ? "Approved. Publishing in 5 seconds."
+            : decision === "FIX"
+              ? `Sent to ${post.tech_name ?? "the technician"} to fix.`
+              : "Rejected.",
       });
     },
     [send],

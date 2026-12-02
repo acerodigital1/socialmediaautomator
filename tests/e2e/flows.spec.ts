@@ -31,7 +31,7 @@ test.afterAll(async () => {
 async function decide(page: Page, decision: "Approve" | "Reject", note?: string) {
   await page.getByRole("button", { name: decision, exact: true }).first().click();
   if (decision === "Reject") {
-    const dialog = page.getByRole("dialog", { name: "Reject this post?" });
+    const dialog = page.getByRole("dialog", { name: "What's wrong with this post?" });
     await expect(dialog).toBeVisible();
     if (note) await dialog.getByLabel(/What should change/).fill(note);
     await dialog.getByRole("button", { name: /^Reject( and scrap)?$/ }).click();

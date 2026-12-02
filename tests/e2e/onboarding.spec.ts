@@ -141,5 +141,10 @@ test("onboard a new client through the admin UI, then a tech posts", async ({ pa
     .toBe("pending_approval");
   await page.goto(`/c/${SLUG}`);
   await expect(page.getByText("Version 1 of 2").filter({ visible: true }).first()).toBeVisible();
-  await expect(page.getByRole("img", { name: /drain cleaning.*Frisco/i }).filter({ visible: true }).first()).toBeVisible();
+  await expect(
+    page
+      .getByRole("img", { name: /drain cleaning.*Frisco/i })
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible();
 });

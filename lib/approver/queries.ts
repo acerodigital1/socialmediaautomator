@@ -8,7 +8,7 @@ import { POST_COLUMNS, type ApproverPost, type PostLists } from "./types";
  */
 export async function fetchPostLists(db: SupabaseClient, clientId: string): Promise<PostLists> {
   const base = () => db.from("posts").select(POST_COLUMNS).eq("client_id", clientId);
-  const [pending, posted, scrapped] = await Promise.all([
+  const [pending, posted, scrapped, fixing] = await Promise.all([
     base()
       .eq("status", "pending_approval")
       .order("pending_since", { ascending: true })
@@ -23,10 +23,20 @@ export async function fetchPostLists(db: SupabaseClient, clientId: string): Prom
       .order("decided_at", { ascending: false })
       .limit(48)
       .returns<ApproverPost[]>(),
+    base()
+      .eq("status", "needs_fix")
+      .order("fix_requested_at", { ascending: true })
+      .limit(48)
+      .returns<ApproverPost[]>(),
   ]);
-  const err = pending.error ?? posted.error ?? scrapped.error;
+  const err = pending.error ?? posted.error ?? scrapped.error ?? fixing.error;
   if (err) throw new Error(err.message);
-  return { pending: pending.data ?? [], posted: posted.data ?? [], scrapped: scrapped.data ?? [] };
+  return {
+    pending: pending.data ?? [],
+    posted: posted.data ?? [],
+    scrapped: scrapped.data ?? [],
+    fixing: fixing.data ?? [],
+  };
 }
 
 export async function fetchPlatformRows(db: SupabaseClient, clientId: string): Promise<PlatformRow[]> {

@@ -329,3 +329,15 @@ Names come from the reply, then this client's `members`, then the names stored i
 - **Reviewing continues:** held posts don't count toward `max_pending`, so approvers can keep reviewing while approved posts wait.
 - **What people see:** approvers get "Scheduled · Tomorrow, 9:00 AM" on the Posted tab and "Approved. Scheduled to go out …" on the post; technicians see "Scheduled".
 - **Admin actions:** Force scrap still works on a held post; Retry of a failed publish goes through the same limit.
+
+## Corrections by the technician
+
+**D83: Approvers can send a post back to the technician (requested by Deepak).** Reject now asks *what's wrong*:
+- **The writing or the design:** AI redesign, as before (uses a version; the last version scraps).
+- **The photo or the job details:** `decide_post(..., 'FIX', note)` (note required) → status `needs_fix` (migrations 000008–000009), a `fix_requested` history entry and event, and a push to **that technician's** devices only ("Fix needed: …" with the note; `notifyClient` takes `tech_id`). n8n isn't involved. It has the same 5-second undo and double-tap protection as the other decisions.
+- **The technician:** "My uploads" shows *Fix needed* with the note → **Fix it**: new photo (same preparation and signed upload as normal uploads), service, city, optional note → `POST /api/tech/posts/:id/fix` → `submit_fix`: back to `queued` with the changes, keeping its place in the queue (`created_at`), versions starting again at 1, and a `fix_submitted` history entry (what changed). Then the usual `post_queued` → n8n → design → "New post ready".
+- **Approvers see** a *With the technician (n)* box on the Pending tab, and the history shows "Sent back to the technician" and "Fixed by … · changed new photo, city".
+- **Slots and versions:** a post waiting for a fix doesn't take a review slot, and doesn't use up a version. Designs after a fix get a `-f<n>` file suffix, so the earlier design in the history isn't overwritten.
+- **Not automatic:** a post left in `needs_fix` stays there (no reminder or auto-scrap yet); an admin can Force scrap it.
+
+**D84: The browser tests share the live database.** Since go-live, the e2e tests that approve posts must not run against the production project: the live n8n workflow and the daily limit could publish a test post for real. `tests/e2e/fix.spec.ts` never approves. All e2e tests need `TECH_PIN` in `.env.local` to match the current team PIN.

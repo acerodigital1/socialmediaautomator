@@ -60,6 +60,7 @@ export async function notifyClient(req: NotifyRequest, actor = "n8n"): Promise<N
           .select(SUB_COLUMNS)
           .eq("client_id", client.id)
           .not("tech_id", "is", null)
+          .match(req.tech_id ? { tech_id: req.tech_id } : {})
       : Promise.resolve({ data: [] }),
   ]);
 
@@ -72,7 +73,10 @@ export async function notifyClient(req: NotifyRequest, actor = "n8n"): Promise<N
     vars: req.vars,
   };
   const urgency =
-    req.type === "post_ready" || req.type === "post_v2_ready" || req.type === "publish_failed"
+    req.type === "post_ready" ||
+    req.type === "post_v2_ready" ||
+    req.type === "publish_failed" ||
+    req.type === "fix_requested"
       ? "high"
       : "normal";
   const [approverResults, techResults] = await Promise.all([

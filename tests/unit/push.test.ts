@@ -63,7 +63,30 @@ describe("notification copy (§10 table)", () => {
   });
 
   test("post-specific types are flagged as needing a post_id", () => {
-    expect([...POST_TYPES].sort()).toEqual(["post_ready", "post_v2_ready", "publish_failed"]);
+    expect([...POST_TYPES].sort()).toEqual([
+      "fix_requested",
+      "post_ready",
+      "post_v2_ready",
+      "publish_failed",
+    ]);
+  });
+
+  test("fix_requested: to the tech app, with the approver's note", () => {
+    expect(
+      buildNotification({
+        ...base,
+        recipient: "tech",
+        type: "fix_requested",
+        vars: { note: "Retake the photo" },
+      }),
+    ).toEqual({
+      title: "Fix needed: Drain Cleaning in Plano",
+      body: "Retake the photo",
+      url: "/t/atp",
+      tag: `fix-${POST}`,
+    });
+    const long = buildNotification({ ...base, type: "fix_requested", vars: { note: "x".repeat(200) } });
+    expect(long.body.length).toBe(140);
   });
 });
 

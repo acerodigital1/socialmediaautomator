@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useState } from "react";
 import type { TechPost } from "@/lib/contracts/tech";
 import { timeAgo } from "@/lib/time";
+import { FixSheet } from "./fix-sheet";
+import type { TechClient } from "./tech-app";
 
 const STATUS: Record<TechPost["status"], { label: string; className: string }> = {
   queued: { label: "Queued", className: "bg-neutral-200 text-neutral-800" },
   generating: { label: "Being designed", className: "bg-blue-100 text-blue-900" },
   pending_approval: { label: "Waiting for approval", className: "bg-amber-100 text-amber-900" },
+  needs_fix: { label: "Needs a fix", className: "bg-red-100 text-red-900" },
   publishing: { label: "Posting…", className: "bg-blue-100 text-blue-900" },
   posted: { label: "Posted", className: "bg-green-100 text-green-900" },
   scrapped: { label: "Scrapped", className: "bg-neutral-200 text-neutral-600" },
@@ -17,8 +20,10 @@ const STATUS: Record<TechPost["status"], { label: string; className: string }> =
 type State = { kind: "loading" } | { kind: "error" } | { kind: "ready"; posts: TechPost[] };
 
 /** The tech's last 20 uploads with status chips (§8.1). Refreshes every 20s while visible. */
-export function MyUploads({ lastSent }: { lastSent: number }) {
+export function MyUploads({ lastSent, client }: { lastSent: number; client: TechClient }) {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [fixing, setFixing] = useState<TechPost | null>(null);
+  const [sentFix, setSentFix] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -46,6 +51,48 @@ export function MyUploads({ lastSent }: { lastSent: number }) {
       <h2 id="uploads-h" className="text-lg font-bold">
         My uploads
       </h2>
+      {sentFix && (
+        <p
+          role="status"
+          className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-900"
+        >
+          Fix sent. It will be redesigned and go back to the office for approval.
+        </p>
+      )}
+      {state.kind === "ready" &&
+        state.posts
+          .filter((p) => p.status === "needs_fix")
+          .map((p) => (
+            <div key={`fix-${p.id}`} className="space-y-2 rounded-xl border-2 border-red-300 bg-red-50 p-3">
+              <p className="font-semibold text-red-950">
+                Fix needed: {p.service_label} in {p.city}
+              </p>
+              {p.fix_note && <p className="text-red-950">“{p.fix_note}”</p>}
+              <button
+                type="button"
+                onClick={() => {
+                  setSentFix(false);
+                  setFixing(p);
+                }}
+                className="min-h-11 rounded-xl px-4 font-bold text-white"
+                style={{ backgroundColor: client.brandPrimary }}
+              >
+                Fix it
+              </button>
+            </div>
+          ))}
+      {fixing && (
+        <FixSheet
+          post={fixing}
+          client={client}
+          onClose={() => setFixing(null)}
+          onDone={() => {
+            setFixing(null);
+            setSentFix(true);
+            void load();
+          }}
+        />
+      )}
       {state.kind === "loading" && <p className="text-neutral-500">Loading your uploads…</p>}
       {state.kind === "error" && (
         <p role="alert" className="text-sm text-red-800">

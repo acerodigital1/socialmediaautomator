@@ -1,7 +1,14 @@
 import type { HistoryEntry } from "@/lib/contracts/approver";
 
 export type PostStatus =
-  "queued" | "generating" | "pending_approval" | "publishing" | "posted" | "scrapped" | "failed";
+  | "queued"
+  | "generating"
+  | "pending_approval"
+  | "needs_fix"
+  | "publishing"
+  | "posted"
+  | "scrapped"
+  | "failed";
 
 export type ApproverPost = {
   id: string;
@@ -29,10 +36,13 @@ export type ApproverPost = {
   decided_at: string | null;
   /** Set while the post waits for the daily post limit. */
   scheduled_for: string | null;
+  /** While status = needs_fix: what the technician was asked to fix, and when. */
+  fix_note: string | null;
+  fix_requested_at: string | null;
 };
 
 export const POST_COLUMNS =
-  "id, status, service_label, city, tech_name, created_at, attempt, layout, headline, caption, hashtags, alt_text, design_url, history, pending_since, published_at, fb_permalink, ig_permalink, fb_post_id, ig_media_id, error, decided_by, decided_at, scheduled_for";
+  "id, status, service_label, city, tech_name, created_at, attempt, layout, headline, caption, hashtags, alt_text, design_url, history, pending_since, published_at, fb_permalink, ig_permalink, fb_post_id, ig_media_id, error, decided_by, decided_at, scheduled_for, fix_note, fix_requested_at";
 
 export type ApproverClient = {
   id: string;
@@ -54,7 +64,13 @@ export type ApproverClient = {
 export const CLIENT_COLUMNS =
   "id, slug, name, timezone, brand_primary, brand_secondary, logo_path, amber_days, red_days, post_to_fb, post_to_ig, gbp_enabled, show_raw_photo, max_attempts";
 
-export type PostLists = { pending: ApproverPost[]; posted: ApproverPost[]; scrapped: ApproverPost[] };
+export type PostLists = {
+  pending: ApproverPost[];
+  posted: ApproverPost[];
+  scrapped: ApproverPost[];
+  /** Sent back to the technician (needs_fix), oldest first. */
+  fixing: ApproverPost[];
+};
 
 /** user_id → name, taken from history entries (covers platform admins who aren't client members). */
 export function namesFromHistory(posts: ApproverPost[]): Record<string, string> {

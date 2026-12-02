@@ -33,11 +33,14 @@ export const NotifyRequest = z
     audience: z.enum(["approvers", "techs", "both"]),
     type: z.enum(NOTIFY_TYPES),
     post_id: z.uuid().nullable().optional(),
+    /** Only this technician's devices (with audience "techs"). */
+    tech_id: z.uuid().nullable().optional(),
     vars: z
       .object({
         platform: z.string().max(40).optional(),
         days: z.number().int().min(0).max(3650).optional(),
         hours: z.number().int().min(0).max(8760).optional(),
+        note: z.string().max(1000).optional(),
       })
       .strict()
       .optional(),

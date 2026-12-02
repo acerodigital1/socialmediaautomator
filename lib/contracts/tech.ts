@@ -46,10 +46,24 @@ export const CreatePostRequest = z
   })
   .strict();
 
+/** POST /api/tech/posts/:id/fix: what the technician changed (at least one field). */
+export const FixRequest = z
+  .object({
+    photo_path: PhotoPath.optional(),
+    service_label: z.string().trim().min(1).max(120).optional(),
+    city: z.string().trim().min(1).max(120).optional(),
+    note: z.string().trim().max(1000).optional(),
+  })
+  .strict()
+  .refine((v) => v.photo_path || v.service_label || v.city || v.note, {
+    message: "Add a new photo, change the service or city, or write a note.",
+  });
+
 export const TECH_POST_STATUSES = [
   "queued",
   "generating",
   "pending_approval",
+  "needs_fix",
   "publishing",
   "posted",
   "scrapped",
@@ -66,6 +80,8 @@ export const TechPost = z.object({
   attempt: z.number().int(),
   /** Set while the post waits for the client's daily post limit. */
   scheduled_for: z.string().nullable().optional(),
+  /** What the approver asked to fix (status needs_fix). */
+  fix_note: z.string().nullable().optional(),
 });
 export type TechPost = z.infer<typeof TechPost>;
 
