@@ -319,3 +319,13 @@ Names come from the reply, then this client's `members`, then the names stored i
 **D80: Platform sync is done by the app** (daily and on the Refresh tap): the latest Page post and Instagram media from the Graph API. The Page token is fetched from the system-user token each time.
 
 **D81: Privacy policy** at `/privacy` (public), with data-deletion instructions at `/privacy#data-deletion`, for publishing the Meta app.
+
+## Daily post limit
+
+**D82: Admin "Posts per day" setting (requested by Deepak).** Client → Workflow → *Posts per day* (empty = no limit, the old behaviour) and *Held posts go out at* (default 9:00 AM, client time zone).
+- **How it works:** publishing now goes through `publish_slot` (migration 000007), which is `mark_publishing` plus the limit. Counted per client per local day, by `publish_started_at`.
+- **Order:** first approved, first posted. An approved post beyond the limit stays `publishing` with `scheduled_for` set (one day further per `max_posts_per_day` held posts ahead of it) and a `scheduled` event. The sweep releases it at or after that time.
+- **No double slot:** a per-client lock inside `publish_slot` means two approvals at the same moment can't both take the last slot.
+- **Reviewing continues:** held posts don't count toward `max_pending`, so approvers can keep reviewing while approved posts wait.
+- **What people see:** approvers get "Scheduled · Tomorrow, 9:00 AM" on the Posted tab and "Approved. Scheduled to go out …" on the post; technicians see "Scheduled".
+- **Admin actions:** Force scrap still works on a held post; Retry of a failed publish goes through the same limit.

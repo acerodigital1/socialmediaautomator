@@ -489,6 +489,12 @@ function CopySection({ c, patch }: SectionProps) {
   );
 }
 
+function formatHour(h: number): string {
+  if (h === 0) return "12:00 AM (midnight)";
+  if (h === 12) return "12:00 PM (noon)";
+  return h < 12 ? `${h}:00 AM` : `${h - 12}:00 PM`;
+}
+
 function WorkflowSection({ c, patch }: SectionProps) {
   const [v, setV] = useState({
     max_pending: c.max_pending,
@@ -499,6 +505,8 @@ function WorkflowSection({ c, patch }: SectionProps) {
     red_days: c.red_days,
     nudge_audience: c.nudge_audience,
     show_raw_photo: c.show_raw_photo,
+    max_posts_per_day: c.max_posts_per_day,
+    publish_from_hour: c.publish_from_hour,
   });
   const a = useAction();
   const num = (key: keyof typeof v, label: string, hint: string, min = 1) => (
@@ -545,6 +553,48 @@ function WorkflowSection({ c, patch }: SectionProps) {
               <option value="both">Approvers and technicians</option>
               <option value="approvers">Approvers only</option>
               <option value="techs">Technicians only</option>
+            </select>
+          </Field>
+        </div>
+        <div className="grid gap-4 border-t border-neutral-100 pt-4 sm:grid-cols-2 lg:grid-cols-3">
+          <Field
+            label="Posts per day"
+            htmlFor="wf-per-day"
+            hint="Approved posts beyond this wait and go out on the next days, oldest first."
+          >
+            <select
+              id="wf-per-day"
+              className={inputClass}
+              value={v.max_posts_per_day ?? ""}
+              onChange={(e) =>
+                setV((x) => ({ ...x, max_posts_per_day: e.target.value ? Number(e.target.value) : null }))
+              }
+            >
+              <option value="">No limit</option>
+              {[1, 2, 3, 4, 5, 6, 8, 10].map((n) => (
+                <option key={n} value={n}>
+                  {n} a day
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field
+            label="Held posts go out at"
+            htmlFor="wf-hour"
+            hint={`In the client's time zone (${c.timezone}).`}
+          >
+            <select
+              id="wf-hour"
+              className={inputClass}
+              disabled={v.max_posts_per_day === null}
+              value={v.publish_from_hour}
+              onChange={(e) => setV((x) => ({ ...x, publish_from_hour: Number(e.target.value) }))}
+            >
+              {Array.from({ length: 24 }, (_, h) => (
+                <option key={h} value={h}>
+                  {formatHour(h)}
+                </option>
+              ))}
             </select>
           </Field>
         </div>

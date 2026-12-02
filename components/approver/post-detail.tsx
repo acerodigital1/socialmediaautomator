@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { isScheduled, scheduledLabel } from "@/lib/approver/schedule";
 import type { ApproverClient, ApproverPost } from "@/lib/approver/types";
 import { POST_COLUMNS, namesFromHistory } from "@/lib/approver/types";
 import { useDecisions } from "@/lib/approver/use-decisions";
@@ -97,7 +98,9 @@ export function PostDetail({
           >
             {decidedLocally
               ? "Decision recorded. You can undo for a few seconds."
-              : (STATUS_TEXT[post.status] ?? "")}
+              : isScheduled(post)
+                ? `Approved. Scheduled to go out ${scheduledLabel(post.scheduled_for!, client.timezone)} (daily post limit).`
+                : (STATUS_TEXT[post.status] ?? "")}
             {!decidedLocally && decidedBy && post.decided_at && post.status !== "queued" && (
               <>
                 {" "}

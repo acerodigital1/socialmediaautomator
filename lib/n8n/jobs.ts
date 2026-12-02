@@ -61,6 +61,7 @@ type PostRow = {
   alt_text: string | null;
   design_url: string | null;
   publish_started_at: string | null;
+  scheduled_for: string | null;
 };
 type ClientRow = {
   id: string;
@@ -83,7 +84,7 @@ type ClientRow = {
 const CLIENT_COLS =
   "id, name, active, timezone, phone_display, website, brand_voice, seo_keywords, base_hashtags, post_to_fb, post_to_ig, gbp_enabled, reminder_hours, amber_days, red_days, nudge_audience";
 const POST_COLS =
-  "id, client_id, status, attempt, photo_path, service_label, service_short, city, reject_note, history, caption, hashtags, alt_text, design_url, publish_started_at";
+  "id, client_id, status, attempt, photo_path, service_label, service_short, city, reject_note, history, caption, hashtags, alt_text, design_url, publish_started_at, scheduled_for";
 
 async function loadPost(id: string): Promise<PostRow | null> {
   const { data } = await db().from("posts").select(POST_COLS).eq("id", id).maybeSingle<PostRow>();
@@ -156,6 +157,8 @@ async function claimJobs(clientId: string): Promise<Job[]> {
 export async function publishJob(postId: string): Promise<PublishJob | null> {
   const post = await loadPost(postId);
   if (!post || post.status !== "publishing" || post.publish_started_at) return null;
+  // Held back by the daily limit: not yet.
+  if (post.scheduled_for && new Date(post.scheduled_for).getTime() > Date.now()) return null;
   return { type: "publish", post_id: post.id, client_id: post.client_id };
 }
 
@@ -163,9 +166,15 @@ export async function publishJob(postId: string): Promise<PublishJob | null> {
  * Publishes one post: takes the lock (mark_publishing, so a post is never posted twice), posts
  * to the client's platforms, records the result and returns the next jobs.
  */
-export async function performPublish(postId: string): Promise<{ status: string; jobs: Job[] }> {
-  const took = await rpc<{ id: string }[]>("mark_publishing", { p_post: postId });
-  if (!took?.length) return { status: "skipped", jobs: [] };
+export async function performPublish(
+  postId: string,
+): Promise<{ status: string; jobs: Job[]; scheduled_for?: string }> {
+  // publish_slot = mark_publishing plus the client's daily post limit (migration 000007).
+  const slot = await rpc<{ state: "go" | "wait" | "skip"; scheduled_for?: string }>("publish_slot", {
+    p_post: postId,
+  });
+  if (slot.state === "skip") return { status: "skipped", jobs: [] };
+  if (slot.state === "wait") return { status: "scheduled", scheduled_for: slot.scheduled_for, jobs: [] };
   const post = (await loadPost(postId))!;
   const client = await loadClient(post.client_id);
   const secrets = await loadSecrets(post.client_id);
@@ -267,7 +276,8 @@ export async function sweep(): Promise<{ jobs: Job[]; summary: Record<string, nu
         .select("id")
         .eq("client_id", id)
         .eq("status", "publishing")
-        .is("publish_started_at", null);
+        .is("publish_started_at", null)
+        .or(`scheduled_for.is.null,scheduled_for.lte.${new Date().toISOString()}`);
       for (const p of toPublish ?? []) {
         const j = await publishJob(p.id as string);
         if (j) {

@@ -83,7 +83,7 @@ export function MyUploads({ lastSent }: { lastSent: number }) {
               <span
                 className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS[p.status].className}`}
               >
-                {STATUS[p.status].label}
+                {p.status === "publishing" && p.scheduled_for ? "Scheduled" : STATUS[p.status].label}
               </span>
             </li>
           ))}

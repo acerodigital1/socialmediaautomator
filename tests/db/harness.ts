@@ -104,6 +104,7 @@ export type PostRow = {
   error: string | null;
   decided_by: string | null;
   publish_started_at: string | null;
+  scheduled_for: string | null;
   pending_since: string | null;
   reminded_at: string | null;
   fb_post_id: string | null;

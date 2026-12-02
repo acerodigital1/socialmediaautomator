@@ -59,6 +59,8 @@ export const ClientUpdate = z
     red_days: z.number().int().min(1).max(365),
     nudge_audience: z.enum(["approvers", "techs", "both"]),
     show_raw_photo: z.boolean(),
+    max_posts_per_day: z.number().int().min(1).max(20).nullable(),
+    publish_from_hour: z.number().int().min(0).max(23),
   })
   .partial()
   .strict()

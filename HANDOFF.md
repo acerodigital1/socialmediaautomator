@@ -26,6 +26,7 @@ n8n does three things: run the schedule, write the copy with AI, and tell the ap
 
 - **generate** → AI (image + `system` + `prompt`, JSON answer) → `POST /api/internal/post/:id/generated {"copy": <the model's answer, any shape>}`, or `{"error": "<message>"}` if the AI step failed. The app checks and normalises the copy (base hashtags first, badge = service short name, limits), then `set_copy` → render → `mark_pending` → notify. A repeat call is ignored.
 - **publish** → `POST /api/internal/post/:id/publish` (no body). The app takes the lock (`mark_publishing`; a second call answers `skipped`), posts to Facebook and/or Instagram, records `posted`/`failed`, updates `platform_status`, notifies, then claims the next queued photos and returns them as `jobs` for n8n to write.
+- **Daily post limit:** the publish call goes through `publish_slot` (migration 000007). If the client's *Posts per day* is used up, it answers `{"status": "scheduled", "scheduled_for": …}` and the post waits; the sweep sends it again once that time has passed.
 - **sweep** (in the app): `auto_scrap_stale`, claim, regenerate missed posts (generating, no copy, started > 5 min ago), return publish jobs for approved posts nobody started, reminders.
 - **daily** (in the app): reads each platform's last post from the Graph API into `platform_status` (`source: "api"`), then one "No {platform} post in N days" nudge per client when a platform is at or past `amber_days`.
 - **sync_platforms** event: the app does the Graph read itself and returns no jobs.

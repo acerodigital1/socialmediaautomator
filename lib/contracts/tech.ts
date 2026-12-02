@@ -64,6 +64,8 @@ export const TechPost = z.object({
   created_at: z.string(),
   design_url: z.string().nullable(),
   attempt: z.number().int(),
+  /** Set while the post waits for the client's daily post limit. */
+  scheduled_for: z.string().nullable().optional(),
 });
 export type TechPost = z.infer<typeof TechPost>;
 

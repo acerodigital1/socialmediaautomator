@@ -27,10 +27,12 @@ export type ApproverPost = {
   error: string | null;
   decided_by: string | null;
   decided_at: string | null;
+  /** Set while the post waits for the daily post limit. */
+  scheduled_for: string | null;
 };
 
 export const POST_COLUMNS =
-  "id, status, service_label, city, tech_name, created_at, attempt, layout, headline, caption, hashtags, alt_text, design_url, history, pending_since, published_at, fb_permalink, ig_permalink, fb_post_id, ig_media_id, error, decided_by, decided_at";
+  "id, status, service_label, city, tech_name, created_at, attempt, layout, headline, caption, hashtags, alt_text, design_url, history, pending_since, published_at, fb_permalink, ig_permalink, fb_post_id, ig_media_id, error, decided_by, decided_at, scheduled_for";
 
 export type ApproverClient = {
   id: string;

@@ -10,7 +10,7 @@ import { fakeCopy } from "./fake-copy";
  * the same RPCs and endpoints n8n will use, with actor "mock" in post_events:
  *
  *   post_queued → claim_next_posts → fake copy → set_copy → render → mark_pending → notify post_ready
- *   decision publish    → mark_publishing → (2 s) → mark_posted (fake ids) → platform_status → notify posted → claim next
+ *   decision publish    → publish_slot (daily limit) → (2 s) → mark_posted (fake ids) → platform_status → notify posted → claim next
  *   decision regenerate → fake copy v2 → set_copy → render (layout B) → mark_pending → notify post_v2_ready
  *   decision scrap      → claim next
  *   sync_platforms      → fake dates (from the latest posted post)
@@ -125,8 +125,9 @@ export async function mockProcessQueue(clientId: string): Promise<number> {
 
 /** Publish an approved post with fake platform ids (§14: wait 2 seconds first). */
 export async function mockPublish(postId: string, { delayMs = 2000 } = {}): Promise<void> {
-  const claimed = await rpc<{ id: string }[]>("mark_publishing", { p_post: postId, p_actor: ACTOR });
-  if (!claimed?.length) return; // someone else is publishing it
+  // Same lock as the real flow, including the daily post limit (held posts wait their turn).
+  const slot = await rpc<{ state: string }>("publish_slot", { p_post: postId, p_actor: ACTOR });
+  if (slot.state !== "go") return;
   const post = (await loadPost(postId))!;
   const client = await loadClient(post.client_id);
   if (delayMs) await sleep(delayMs);
@@ -281,7 +282,8 @@ export async function mockSweep(clientId: string): Promise<Record<string, number
     .select("id")
     .eq("client_id", clientId)
     .eq("status", "publishing")
-    .is("publish_started_at", null);
+    .is("publish_started_at", null)
+    .or(`scheduled_for.is.null,scheduled_for.lte.${new Date().toISOString()}`);
   for (const p of toPublish ?? []) {
     await mockPublish(p.id as string, { delayMs: 0 });
     summary.published++;

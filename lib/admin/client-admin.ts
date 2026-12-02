@@ -2,7 +2,7 @@ import "server-only";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
 const CLIENT_COLUMNS =
-  "id, slug, name, active, timezone, brand_primary, brand_secondary, phone_display, website, logo_path, brand_voice, seo_keywords, base_hashtags, services, cities, post_to_fb, post_to_ig, gbp_enabled, max_pending, max_attempts, reminder_hours, auto_scrap_hours, amber_days, red_days, nudge_audience, show_raw_photo, template_a, template_b, created_at";
+  "id, slug, name, active, timezone, brand_primary, brand_secondary, phone_display, website, logo_path, brand_voice, seo_keywords, base_hashtags, services, cities, post_to_fb, post_to_ig, gbp_enabled, max_pending, max_attempts, reminder_hours, auto_scrap_hours, amber_days, red_days, nudge_audience, show_raw_photo, max_posts_per_day, publish_from_hour, template_a, template_b, created_at";
 
 export type AdminClientSettings = {
   id: string;
@@ -31,6 +31,9 @@ export type AdminClientSettings = {
   red_days: number;
   nudge_audience: "approvers" | "techs" | "both";
   show_raw_photo: boolean;
+  /** Daily post limit (null = no limit) and the local hour held posts go out. */
+  max_posts_per_day: number | null;
+  publish_from_hour: number;
   created_at: string;
   has_template_a: boolean;
   has_template_b: boolean;

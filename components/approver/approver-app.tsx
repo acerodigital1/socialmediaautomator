@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildTiles, type PlatformRow } from "@/lib/approver/days";
 import { fetchMemberNames, fetchPlatformRows, fetchPostLists } from "@/lib/approver/queries";
+import { isScheduled, scheduledLabel } from "@/lib/approver/schedule";
 import {
   namesFromHistory,
   type ApproverClient,
@@ -520,7 +521,12 @@ function ThumbGrid({
               </p>
               {tab === "posted" && (
                 <div className="flex flex-wrap gap-1">
-                  {p.status === "publishing" && <Chip tone="blue">Publishing…</Chip>}
+                  {p.status === "publishing" &&
+                    (isScheduled(p) ? (
+                      <Chip tone="blue">Scheduled · {scheduledLabel(p.scheduled_for!, timezone)}</Chip>
+                    ) : (
+                      <Chip tone="blue">Publishing…</Chip>
+                    ))}
                   {p.fb_permalink && <ChipLink href={p.fb_permalink}>Facebook</ChipLink>}
                   {p.ig_permalink && <ChipLink href={p.ig_permalink}>Instagram</ChipLink>}
                   {p.error && <Chip tone="amber">⚠ Partly failed</Chip>}
