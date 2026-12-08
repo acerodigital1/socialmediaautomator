@@ -78,6 +78,9 @@ export const HistoryEntry = z.discriminatedUnion("kind", [
     service_after: z.string().nullable().optional(),
     city_before: z.string().nullable().optional(),
     city_after: z.string().nullable().optional(),
+    caption_before: z.string().nullable().optional(),
+    caption_after: z.string().nullable().optional(),
+    design_before: z.string().nullable().optional(),
     submitted_at: z.string(),
   }),
 ]);

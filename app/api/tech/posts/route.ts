@@ -14,7 +14,7 @@ import { createSupabaseServiceClient } from "@/lib/supabase/service";
 export const runtime = "nodejs";
 
 const POST_COLUMNS =
-  "id, status, service_label, city, created_at, design_url, attempt, scheduled_for, fix_note";
+  "id, status, service_label, city, created_at, design_url, attempt, scheduled_for, fix_note, headline, caption, hashtags";
 
 /** Creates a queued post from an uploaded photo (§11.3), then sends post_queued to n8n. */
 export async function POST(request: Request) {

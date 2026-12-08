@@ -10,6 +10,7 @@ export const NOTIFY_TYPES = [
   "nudge_gap",
   "publish_failed",
   "fix_requested",
+  "post_fixed",
 ] as const;
 export type NotifyType = (typeof NOTIFY_TYPES)[number];
 
@@ -22,6 +23,7 @@ export const POST_TYPES: ReadonlySet<NotifyType> = new Set([
   "post_v2_ready",
   "publish_failed",
   "fix_requested",
+  "post_fixed",
 ]);
 
 export function buildNotification(input: {
@@ -72,6 +74,13 @@ export function buildNotification(input: {
         body: "Upload a job photo to keep it fresh.",
         url: input.recipient === "tech" ? `/t/${slug}` : `/c/${slug}`,
         tag: `nudge-${slug}`,
+      };
+    case "post_fixed":
+      return {
+        title: "Fixed post ready",
+        body: `${service} in ${city} was fixed by the technician. Tap to review.`,
+        url: postUrl,
+        tag: `post-${postId}`,
       };
     case "fix_requested":
       return {

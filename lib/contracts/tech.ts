@@ -46,17 +46,19 @@ export const CreatePostRequest = z
   })
   .strict();
 
-/** POST /api/tech/posts/:id/fix: what the technician changed (at least one field). */
+/**
+ * POST /api/tech/posts/:id/fix: the technician's edit of a post sent back to them. A new photo
+ * (same layout) and/or the caption text, plus an optional note. At least one of them.
+ */
 export const FixRequest = z
   .object({
     photo_path: PhotoPath.optional(),
-    service_label: z.string().trim().min(1).max(120).optional(),
-    city: z.string().trim().min(1).max(120).optional(),
+    caption: z.string().trim().min(1).max(2200).optional(),
     note: z.string().trim().max(1000).optional(),
   })
   .strict()
-  .refine((v) => v.photo_path || v.service_label || v.city || v.note, {
-    message: "Add a new photo, change the service or city, or write a note.",
+  .refine((v) => v.photo_path || v.caption || v.note, {
+    message: "Change the photo or the caption, or write a note.",
   });
 
 export const TECH_POST_STATUSES = [
@@ -82,6 +84,10 @@ export const TechPost = z.object({
   scheduled_for: z.string().nullable().optional(),
   /** What the approver asked to fix (status needs_fix). */
   fix_note: z.string().nullable().optional(),
+  /** The post as the approver sees it (read-only for the technician unless it needs a fix). */
+  headline: z.string().nullable().optional(),
+  caption: z.string().nullable().optional(),
+  hashtags: z.string().nullable().optional(),
 });
 export type TechPost = z.infer<typeof TechPost>;
 

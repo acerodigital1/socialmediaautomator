@@ -1,18 +1,22 @@
-import { after, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { rateLimit } from "@/lib/api/rate-limit";
 import { jsonError } from "@/lib/api/respond";
 import { getTechSession } from "@/lib/auth/tech-session";
 import { FixRequest } from "@/lib/contracts/tech";
-import { sendEvent } from "@/lib/n8n/client";
+import { PipelineError, renderPost } from "@/lib/pipeline/render-post";
+import { notifyClient } from "@/lib/push/notify";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 /**
- * The technician sends back a post the approver asked them to fix: a new photo and/or the right
- * service or city, plus an optional note. The post goes back in the queue (submit_fix), and n8n
- * designs it again (post_queued), so the approver reviews the fixed version.
+ * The technician edits a post the approver sent back: a new photo (same layout) and/or the
+ * caption, plus an optional note (submit_fix). The copy is kept, so there's no new AI round:
+ *  - caption/note only → back to the approver right away
+ *  - new photo → the design is re-rendered here (same layout), then back to the approver
+ * Approvers get "Fixed post ready".
  */
 export async function POST(request: Request, { params }: RouteContext<"/api/tech/posts/[id]/fix">) {
   const session = await getTechSession();
@@ -26,12 +30,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/tech
   if (!(await rateLimit(`fix:${session.tech.id}`, 60, 60 * 60))) {
     return jsonError(429, "rate_limited", "Too many fixes in an hour. Try again later.");
   }
-  const { photo_path, service_label, city, note } = body.data;
-
-  const service = service_label ? session.client.services.find((s) => s.label === service_label) : null;
-  if (service_label && !service) return jsonError(422, "unknown_service", "Pick one of the services shown.");
-  if (city && !session.client.cities.includes(city))
-    return jsonError(422, "unknown_city", "Pick one of the cities shown.");
+  const { photo_path, caption, note } = body.data;
 
   const db = createSupabaseServiceClient();
   if (photo_path) {
@@ -46,14 +45,13 @@ export async function POST(request: Request, { params }: RouteContext<"/api/tech
       return jsonError(422, "photo_missing", "The new photo didn't finish uploading. Try again.");
   }
 
+  const actor = `tech:${session.tech.id}`;
   const { data, error } = await db
     .rpc("submit_fix", {
       p_post: id.data,
       p_tech: session.tech.id,
       p_photo_path: photo_path ?? null,
-      p_service_label: service?.label ?? null,
-      p_service_short: service?.short ?? null,
-      p_city: city ?? null,
+      p_caption: caption ?? null,
       p_note: note ?? null,
     })
     .single<{ id: string; client_id: string; status: string }>();
@@ -68,6 +66,31 @@ export async function POST(request: Request, { params }: RouteContext<"/api/tech
     return jsonError(500, "fix_failed", "Couldn't send the fix. Try again.");
   }
 
-  after(() => sendEvent({ event: "post_queued", client_id: data.client_id, post_id: data.id }));
-  return NextResponse.json({ ok: true, status: data.status });
+  if (data.status === "generating") {
+    // New photo: same layout, same copy, new design.
+    try {
+      await renderPost(data.id, { actor });
+      const pending = await db.rpc("mark_pending", { p_post: data.id, p_actor: actor });
+      if (pending.error) throw new Error(pending.error.message);
+    } catch (err) {
+      const message = err instanceof PipelineError ? `${err.code}: ${err.message}` : (err as Error).message;
+      console.error("[tech/fix] render", data.id, message);
+      await db.rpc("mark_failed", {
+        p_post: data.id,
+        p_error: `The design couldn't be made with the new photo: ${message}`.slice(0, 500),
+        p_actor: actor,
+      });
+      return jsonError(
+        502,
+        "render_failed",
+        "Your fix was saved, but the design couldn't be made with the new photo. The office has been told.",
+      );
+    }
+  }
+
+  await notifyClient(
+    { client_id: data.client_id, audience: "approvers", type: "post_fixed", post_id: data.id },
+    actor,
+  ).catch((e) => console.error("[tech/fix] notify", (e as Error).message));
+  return NextResponse.json({ ok: true, status: "pending_approval" });
 }

@@ -341,3 +341,11 @@ Names come from the reply, then this client's `members`, then the names stored i
 - **Not automatic:** a post left in `needs_fix` stays there (no reminder or auto-scrap yet); an admin can Force scrap it.
 
 **D84: The browser tests share the live database.** Since go-live, the e2e tests that approve posts must not run against the production project: the live n8n workflow and the daily limit could publish a test post for real. `tests/e2e/fix.spec.ts` never approves. All e2e tests need `TECH_PIN` in `.env.local` to match the current team PIN.
+
+**D85: The technician sees every post, and fixes by editing it (requested by Deepak; replaces the fix step of D83).**
+- **Read-only view:** tapping any upload in the tech app opens it as the approver sees it: the design, caption and hashtags, plus its status. "Only the office can change it."
+- **Editable when sent back:** while a post `needs_fix`, the same view becomes the edit panel, with the approver's note on top. The technician can replace the photo and/or edit the caption, and add a note. The layout, headline and hashtags stay fixed; service and city are no longer changed in a fix (a wrong city is corrected in the caption).
+- **No new AI round:** `submit_fix` (migration 000010) keeps the copy.
+  - **Caption or note only:** back to `pending_approval` at once, with the same version and design.
+  - **New photo:** `generating` with the copy kept; `POST /api/tech/posts/:id/fix` re-renders the design in the same layout (file suffix `-f<n>`), then `mark_pending`. If the render fails the post is marked failed with the reason, and the technician is told their fix was saved.
+- **Approvers** get "Fixed post ready". The history shows "Fixed by … · Changed the photo, the caption".

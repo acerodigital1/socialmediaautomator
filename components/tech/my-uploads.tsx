@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import type { TechPost } from "@/lib/contracts/tech";
 import { timeAgo } from "@/lib/time";
-import { FixSheet } from "./fix-sheet";
+import { PostSheet } from "./post-sheet";
 import type { TechClient } from "./tech-app";
 
 const STATUS: Record<TechPost["status"], { label: string; className: string }> = {
@@ -22,7 +22,7 @@ type State = { kind: "loading" } | { kind: "error" } | { kind: "ready"; posts: T
 /** The tech's last 20 uploads with status chips (§8.1). Refreshes every 20s while visible. */
 export function MyUploads({ lastSent, client }: { lastSent: number; client: TechClient }) {
   const [state, setState] = useState<State>({ kind: "loading" });
-  const [fixing, setFixing] = useState<TechPost | null>(null);
+  const [open, setOpen] = useState<TechPost | null>(null);
   const [sentFix, setSentFix] = useState(false);
 
   const load = useCallback(async () => {
@@ -56,7 +56,7 @@ export function MyUploads({ lastSent, client }: { lastSent: number; client: Tech
           role="status"
           className="rounded-lg border border-green-300 bg-green-50 p-3 text-sm text-green-900"
         >
-          Fix sent. It will be redesigned and go back to the office for approval.
+          Fix sent. It&apos;s back with the office for approval.
         </p>
       )}
       {state.kind === "ready" &&
@@ -72,7 +72,7 @@ export function MyUploads({ lastSent, client }: { lastSent: number; client: Tech
                 type="button"
                 onClick={() => {
                   setSentFix(false);
-                  setFixing(p);
+                  setOpen(p);
                 }}
                 className="min-h-11 rounded-xl px-4 font-bold text-white"
                 style={{ backgroundColor: client.brandPrimary }}
@@ -81,13 +81,13 @@ export function MyUploads({ lastSent, client }: { lastSent: number; client: Tech
               </button>
             </div>
           ))}
-      {fixing && (
-        <FixSheet
-          post={fixing}
+      {open && (
+        <PostSheet
+          post={open}
           client={client}
-          onClose={() => setFixing(null)}
-          onDone={() => {
-            setFixing(null);
+          onClose={() => setOpen(null)}
+          onFixed={() => {
+            setOpen(null);
             setSentFix(true);
             void load();
           }}
@@ -110,28 +110,38 @@ export function MyUploads({ lastSent, client }: { lastSent: number; client: Tech
       {state.kind === "ready" && state.posts.length > 0 && (
         <ul className="divide-y divide-neutral-100 overflow-hidden rounded-xl border border-neutral-200 bg-white">
           {state.posts.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 p-3">
-              <div className="h-14 w-11 shrink-0 overflow-hidden rounded bg-neutral-100">
-                {p.design_url ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.design_url} alt="" className="h-full w-full object-cover" loading="lazy" />
-                ) : (
-                  <div className="flex h-full items-center justify-center text-neutral-400" aria-hidden>
-                    ▢
-                  </div>
-                )}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-medium">{p.service_label}</p>
-                <p className="truncate text-sm text-neutral-600">
-                  {p.city} · {timeAgo(p.created_at)}
-                </p>
-              </div>
-              <span
-                className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS[p.status].className}`}
+            <li key={p.id}>
+              <button
+                type="button"
+                onClick={() => {
+                  setSentFix(false);
+                  setOpen(p);
+                }}
+                aria-label={`Open ${p.service_label} in ${p.city}`}
+                className="flex w-full items-center gap-3 p-3 text-left hover:bg-neutral-50"
               >
-                {p.status === "publishing" && p.scheduled_for ? "Scheduled" : STATUS[p.status].label}
-              </span>
+                <div className="h-14 w-11 shrink-0 overflow-hidden rounded bg-neutral-100">
+                  {p.design_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={p.design_url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                  ) : (
+                    <div className="flex h-full items-center justify-center text-neutral-400" aria-hidden>
+                      ▢
+                    </div>
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-medium">{p.service_label}</p>
+                  <p className="truncate text-sm text-neutral-600">
+                    {p.city} · {timeAgo(p.created_at)}
+                  </p>
+                </div>
+                <span
+                  className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS[p.status].className}`}
+                >
+                  {p.status === "publishing" && p.scheduled_for ? "Scheduled" : STATUS[p.status].label}
+                </span>
+              </button>
             </li>
           ))}
         </ul>

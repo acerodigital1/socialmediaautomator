@@ -31,21 +31,16 @@ const decide = (userId: string, postId: string, decision: string, note: string |
 const submitFix = (
   postId: string,
   techId: string,
-  fields: { photo?: string; label?: string; short?: string; city?: string; note?: string } = {},
+  fields: { photo?: string; caption?: string; note?: string } = {},
 ) =>
   as(db, service, async (tx) => {
-    const r = await tx.query<Record<string, unknown>>(
-      "select * from public.submit_fix($1, $2, $3, $4, $5, $6, $7)",
-      [
-        postId,
-        techId,
-        fields.photo ?? null,
-        fields.label ?? null,
-        fields.short ?? null,
-        fields.city ?? null,
-        fields.note ?? null,
-      ],
-    );
+    const r = await tx.query<Record<string, unknown>>("select * from public.submit_fix($1, $2, $3, $4, $5)", [
+      postId,
+      techId,
+      fields.photo ?? null,
+      fields.caption ?? null,
+      fields.note ?? null,
+    ]);
     return r.rows[0];
   });
 
@@ -62,8 +57,8 @@ type FixHistory = {
   kind: string;
   note?: string;
   requested_by_name?: string;
-  city_before?: string;
-  city_after?: string;
+  caption_before?: string;
+  caption_after?: string;
   new_photo?: boolean;
 };
 
@@ -99,35 +94,58 @@ describe("send back to the technician (FIX)", () => {
     await expect(decide(approver, postId, "FIX", "  ")).rejects.toThrow(/invalid_input/);
   });
 
-  test("the tech's fix: new photo and city → queued again from version 1, history kept", async () => {
+  test("caption-only fix: straight back to pending, same version and design, copy kept", async () => {
     const { c, approver, postId } = await setup();
-    await decide(approver, postId, "FIX", "Wrong city");
+    const before = await getPost(db, postId);
+    await decide(approver, postId, "FIX", "Say it was a same-day job");
     const fixed = await submitFix(postId, c.techId, {
-      photo: `uploads/test/fixed-${postId}.jpg`,
-      city: "Plano",
-      note: "Done",
+      caption: "Same-day drain cleaning, done right.",
+      note: "Updated",
     });
     expect(fixed).toMatchObject({
-      status: "queued",
-      attempt: 0,
-      city: "Plano",
+      status: "pending_approval",
+      attempt: before.attempt,
+      layout: before.layout,
+      caption: "Same-day drain cleaning, done right.",
+      headline: before.headline,
+      design_url: before.design_url,
       fix_note: null,
-      headline: null,
-      design_url: null,
     });
     const p = (await getPost(db, postId)) as unknown as { history: FixHistory[] };
     expect(p.history.map((h) => h.kind)).toEqual(["fix_requested", "fix_submitted"]);
     expect(p.history[1]).toMatchObject({
-      city_before: "Springfield",
-      city_after: "Plano",
-      new_photo: true,
-      note: "Done",
+      caption_before: "Caption",
+      caption_after: "Same-day drain cleaning, done right.",
+      new_photo: false,
+      note: "Updated",
     });
-
-    // It goes through the normal flow again, and can be approved.
-    const again = await bringToPending(db, c.id, postId);
-    expect(again).toMatchObject({ status: "pending_approval", attempt: 1 });
     expect(await decide(approver, postId, "APPROVE")).toMatchObject({ action: "publish" });
+  });
+
+  test("new photo: generating with the copy kept, then render → pending (no new AI copy)", async () => {
+    const { c, approver, postId } = await setup();
+    const before = await getPost(db, postId);
+    await decide(approver, postId, "FIX", "Retake the photo");
+    const fixed = await submitFix(postId, c.techId, { photo: `uploads/test/fixed-${postId}.jpg` });
+    expect(fixed).toMatchObject({
+      status: "generating",
+      attempt: before.attempt,
+      headline: before.headline,
+      caption: before.caption,
+      photo_path: `uploads/test/fixed-${postId}.jpg`,
+    });
+    // The app re-renders (mark_rendered) and calls mark_pending.
+    await as(db, service, async (tx) => {
+      await tx.query("select * from public.mark_rendered($1, $2, $3)", [
+        postId,
+        `test/${postId}-f1.jpg`,
+        `https://example.test/designs/test/${postId}-f1.jpg`,
+      ]);
+      await tx.query("select * from public.mark_pending($1)", [postId]);
+    });
+    const p = await getPost(db, postId);
+    expect(p.status).toBe("pending_approval");
+    expect(p.design_url).toContain("-f1.jpg");
   });
 
   test("only that post's technician can fix it, and only while it needs a fix", async () => {
@@ -140,6 +158,9 @@ describe("send back to the technician (FIX)", () => {
     await decide(approver, postId, "FIX", "Retake");
     await expect(submitFix(postId, other.rows[0].id, { note: "x" })).rejects.toThrow(/forbidden/);
     await expect(submitFix(postId, c.techId)).rejects.toThrow(/invalid_input/);
+    // The same caption isn't a change.
+    const p = await getPost(db, postId);
+    await expect(submitFix(postId, c.techId, { caption: p.caption ?? "" })).rejects.toThrow(/invalid_input/);
   });
 
   test("a post waiting for a fix doesn't take a review slot", async () => {

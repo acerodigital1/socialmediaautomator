@@ -46,7 +46,8 @@ export function VersionHistory({ post }: { post: ApproverPost }) {
             }
             case "fix_submitted": {
               const changes = [
-                h.new_photo && "new photo",
+                h.new_photo && "the photo",
+                h.caption_after && "the caption",
                 h.service_after && `service: ${h.service_before} → ${h.service_after}`,
                 h.city_after && `city: ${h.city_before} → ${h.city_after}`,
               ].filter(Boolean);
@@ -56,7 +57,9 @@ export function VersionHistory({ post }: { post: ApproverPost }) {
                     Fixed by {h.tech_name ?? "the technician"}
                     <span className="font-normal text-neutral-500"> · {timeAgo(h.submitted_at)}</span>
                   </p>
-                  {changes.length > 0 && <p className="text-neutral-700">Changed {changes.join(", ")}.</p>}
+                  <p className="text-neutral-700">
+                    {changes.length > 0 ? `Changed ${changes.join(", ")}.` : "No changes, just a note."}
+                  </p>
                   {h.note && <p className="text-neutral-700">“{h.note}”</p>}
                 </li>
               );

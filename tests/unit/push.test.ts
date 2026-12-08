@@ -65,6 +65,7 @@ describe("notification copy (§10 table)", () => {
   test("post-specific types are flagged as needing a post_id", () => {
     expect([...POST_TYPES].sort()).toEqual([
       "fix_requested",
+      "post_fixed",
       "post_ready",
       "post_v2_ready",
       "publish_failed",

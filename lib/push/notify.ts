@@ -76,7 +76,8 @@ export async function notifyClient(req: NotifyRequest, actor = "n8n"): Promise<N
     req.type === "post_ready" ||
     req.type === "post_v2_ready" ||
     req.type === "publish_failed" ||
-    req.type === "fix_requested"
+    req.type === "fix_requested" ||
+    req.type === "post_fixed"
       ? "high"
       : "normal";
   const [approverResults, techResults] = await Promise.all([

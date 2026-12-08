@@ -13,8 +13,9 @@ import {
 
 /**
  * Send back to the technician: approver → "The photo or the job details" with a note → the
- * tech sees "Fix needed", uploads a new photo and changes the city → the (mock) pipeline
- * designs it again → the approver sees it pending, with the fix in its history.
+ * tech sees "Fix needed", replaces the photo and edits the caption → the app re-renders it in
+ * the same layout → the approver sees it pending, with the fix in its history. The tech can open
+ * any upload read-only.
  * Nothing is approved, so nothing is published.
  */
 
@@ -74,28 +75,39 @@ test("approver sends a post back, the tech fixes it, it comes back for approval"
   await approver.reload();
   await expect(approver.getByRole("heading", { name: /With the technician \(1\)/ })).toBeVisible();
 
-  // Tech: "Fix needed" with the note → Fix it → new photo + city → Send the fix.
+  // Tech: any upload opens read-only; this one is editable. New photo + caption → Send back.
   await page.reload();
   await expect(page.getByText(`Wrong city, it was ${cityB}`).first()).toBeVisible();
   await page.getByRole("button", { name: "Fix it" }).click();
   const sheet = page.getByRole("dialog", { name: "Fix this post" });
+  await expect(sheet.getByText("The office asked")).toBeVisible();
   await sheet.locator('input[aria-label="New photo"]').setInputFiles(PHOTO_B);
-  await sheet.getByLabel("City").selectOption(cityB);
+  const caption = `Fresh drain cleaning in ${cityB}. Call us any time.`;
+  await sheet.getByLabel("Caption").fill(caption);
   await sheet.getByLabel(/Note to the office/).fill("Retook it");
-  await sheet.getByRole("button", { name: "Send the fix" }).click();
-  await expect(page.getByText(/Fix sent/)).toBeVisible({ timeout: 30_000 });
+  await sheet.getByRole("button", { name: "Send back to the office" }).click();
+  await expect(page.getByText(/Fix sent/)).toBeVisible({ timeout: 60_000 });
 
-  // Designed again by the mock, back to pending as version 1 in the new city.
-  const [again] = await waitForPosts(
-    (p) => p[0]?.status === "pending_approval" && p[0].id === post.id,
-    90_000,
+  // Re-rendered by the app in the same layout and version, with the tech's caption kept.
+  const [again] = await waitForPosts((p) => p[0]?.status === "pending_approval" && p[0].id === post.id);
+  expect(again.attempt).toBe(post.attempt);
+  expect(again.layout).toBe(post.layout);
+  const [row] = await rest<{ caption: string; design_url: string; history: { kind: string }[] }[]>(
+    `posts?select=caption,design_url,history&id=eq.${post.id}`,
   );
-  expect(again.attempt).toBe(1);
-  const [row] = await rest<{ city: string; photo_path: string; history: { kind: string }[] }[]>(
-    `posts?select=city,photo_path,history&id=eq.${post.id}`,
-  );
-  expect(row.city).toBe(cityB);
+  expect(row.caption).toBe(caption);
+  expect(row.design_url).toMatch(/-f1.jpg$/);
   expect(row.history.map((h) => h.kind)).toEqual(["fix_requested", "fix_submitted"]);
+
+  // The tech can open any upload read-only.
+  await page
+    .getByRole("button", { name: /^Open Drain Cleaning/ })
+    .first()
+    .click();
+  const view = page.getByRole("dialog", { name: "Your post" });
+  await expect(view.getByText(caption)).toBeVisible();
+  await expect(view.getByText(/Only the office can change it/)).toBeVisible();
+  await expect(view.getByLabel("Caption")).toHaveCount(0);
 
   await approver.reload();
   await expect(
@@ -106,13 +118,13 @@ test("approver sends a post back, the tech fixes it, it comes back for approval"
   ).toBeVisible();
   await expect(
     approver
-      .getByText(/Changed new photo, city/)
+      .getByText(/Changed the photo, the caption/)
       .filter({ visible: true })
       .first(),
   ).toBeVisible();
 
   const events = await rest<{ type: string }[]>(`post_events?select=type&post_id=eq.${post.id}&order=seq`);
   expect(events.map((e) => e.type)).toEqual(
-    expect.arrayContaining(["fix_requested", "notified", "fix_submitted", "claimed", "pending_approval"]),
+    expect.arrayContaining(["fix_requested", "notified", "fix_submitted", "rendered", "pending_approval"]),
   );
 });
