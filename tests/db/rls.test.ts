@@ -26,6 +26,7 @@ const PUBLIC_TABLES = [
   "clients",
   "client_secrets",
   "tech_secrets",
+  "app_settings",
   "members",
   "techs",
   "posts",
@@ -77,9 +78,9 @@ describe("schema hygiene", () => {
     for (const row of r.rows) expect(row.relrowsecurity, row.relname).toBe(true);
   });
 
-  test("client_secrets, tech_secrets and rate_limits have no policies", async () => {
+  test("secrets, app_settings and rate_limits have no policies", async () => {
     const r = await db.query<{ tablename: string }>(
-      "select tablename from pg_policies where schemaname = 'public' and tablename in ('client_secrets', 'tech_secrets', 'rate_limits')",
+      "select tablename from pg_policies where schemaname = 'public' and tablename in ('client_secrets', 'tech_secrets', 'app_settings', 'rate_limits')",
     );
     expect(r.rows).toEqual([]);
   });
@@ -164,9 +165,12 @@ describe("secrets and write protection", () => {
     ).rejects.toThrow(/permission denied/);
   });
 
-  test("authenticated users and admins cannot read tech_secrets", async () => {
+  test("authenticated users and admins cannot read tech_secrets or app_settings", async () => {
     for (const who of [approverA, platformAdmin]) {
       await expect(ids(user(who), "select tech_id as id from public.tech_secrets")).rejects.toThrow(
+        /permission denied/,
+      );
+      await expect(ids(user(who), "select key as id from public.app_settings")).rejects.toThrow(
         /permission denied/,
       );
     }

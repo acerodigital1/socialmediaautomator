@@ -44,6 +44,10 @@ export const ClientUpdate = z
       .regex(/^brand\/[a-z0-9-]+\/[A-Za-z0-9._\-/]+$/)
       .nullable(),
     brand_voice: trimmed(2000).nullable(),
+    /** AI caption training (D89). */
+    caption_instructions: trimmed(2000).nullable(),
+    caption_examples: z.array(trimmed(700).min(1)).max(5, "Up to 5 example captions."),
+    learn_from_approved: z.boolean(),
     seo_keywords: z.array(trimmed(60).min(1)).max(40),
     base_hashtags: z.array(trimmed(60).min(2)).max(30),
     services: z.array(ServiceItem).max(50),
@@ -73,6 +77,9 @@ export type ClientUpdate = z.infer<typeof ClientUpdate>;
 const Pin = z.string().regex(/^\d{4,8}$/, { message: "The PIN must be 4 to 8 digits." });
 
 /** A technician's personal PIN (D87). */
+/** PUT /api/admin/settings: the master caption-writing rules (empty = back to the default). */
+export const SettingsUpdate = z.object({ caption_rules: trimmed(8000) }).strict();
+
 export const PinRequest = z.object({ pin: Pin }).strict();
 
 export const TechCreate = z

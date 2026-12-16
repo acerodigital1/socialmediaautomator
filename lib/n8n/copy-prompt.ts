@@ -18,7 +18,26 @@ export type CopyContext = {
   attempt: number;
   rejectNote: string | null;
   rejected: { headline: string | null; caption: string | null; note: string | null }[];
+  /** Master writing rules from Admin → Settings (D89); DEFAULT_CAPTION_RULES if not set. */
+  rules?: string | null;
+  /** This client's extra instructions, liked example captions and recently approved captions. */
+  instructions?: string | null;
+  examples?: string[];
+  approved?: string[];
 };
+
+/**
+ * The editable part of the writing rules (Admin → Settings, D89). The output format below them
+ * (lengths, JSON shape) is fixed in code, because the app parses the answer.
+ */
+export const DEFAULT_CAPTION_RULES = [
+  "- Describe only what is visible in the photo and the job details given. Never invent prices, discounts, guarantees, timeframes, customer names or quotes.",
+  "- Sound like a real local business, not an ad agency. No emojis overload (at most 2), no ALL CAPS, no exclamation spam.",
+  "- Use the SEO keywords naturally where they fit; never stuff them.",
+].join("\n");
+
+/** How many recently approved captions are shown to the AI as style examples. */
+export const APPROVED_EXAMPLES = 5;
 
 export const LIMITS = { headline: 60, caption: 700, alt: 220, hashtags: 15 } as const;
 
@@ -27,10 +46,17 @@ export function buildCopyPrompt(c: CopyContext): { system: string; user: string 
     `You write social media posts for ${c.clientName}, a local home-services business.`,
     "You are shown a photo of a job their technician just finished. Write a post for Facebook and Instagram.",
     "",
-    "Rules:",
-    "- Describe only what is visible in the photo and the job details given. Never invent prices, discounts, guarantees, timeframes, customer names or quotes.",
-    "- Sound like a real local business, not an ad agency. No emojis overload (at most 2), no ALL CAPS, no exclamation spam.",
-    "- Use the SEO keywords naturally where they fit; never stuff them.",
+    "Writing rules:",
+    c.rules?.trim() || DEFAULT_CAPTION_RULES,
+    ...(c.instructions?.trim()
+      ? [
+          "",
+          `Instructions from ${c.clientName} (follow these; they win over the writing rules above):`,
+          c.instructions.trim(),
+        ]
+      : []),
+    "",
+    "Output format (always follow exactly):",
     `- headline: at most ${LIMITS.headline} characters, plain text, mentions the service or the city.`,
     `- caption: 2 to 4 short sentences, at most ${LIMITS.caption} characters. Mention the city. End with a simple call to action${c.phone ? ` that includes the phone number ${c.phone}` : ""}. No hashtags in the caption.`,
     `- hashtags: 6 to ${LIMITS.hashtags} relevant hashtags as an array of strings, each starting with #, no spaces inside a tag. Include the city and the service.`,
@@ -49,6 +75,19 @@ export function buildCopyPrompt(c: CopyContext): { system: string; user: string 
     "",
     `Job: ${c.serviceLabel} in ${c.city}`,
   ];
+  const liked = (c.examples ?? []).map((e) => e.trim()).filter(Boolean);
+  const approved = (c.approved ?? [])
+    .map((e) => e.trim())
+    .filter((e) => e && !liked.includes(e))
+    .slice(0, APPROVED_EXAMPLES);
+  if (liked.length || approved.length) {
+    lines.push(
+      "",
+      "Style examples: match their tone, length and structure, but write new words for this job. Never copy them.",
+    );
+    for (const e of liked) lines.push(`- Example the business likes: ${e.replace(/\s+/g, " ")}`);
+    for (const e of approved) lines.push(`- Recently approved: ${e.replace(/\s+/g, " ")}`);
+  }
   if (c.attempt >= 2) {
     lines.push("", "This is a NEW VERSION. The approver rejected the earlier version(s):");
     for (const r of c.rejected) {

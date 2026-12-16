@@ -6,6 +6,7 @@ import { PipelineError, renderPost } from "@/lib/pipeline/render-post";
 import { notifyClient } from "@/lib/push/notify";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { buildCopyPrompt, parseAiCopy, type CopyContext } from "./copy-prompt";
+import { loadCopyTraining } from "./copy-training";
 import type { N8nEvent } from "./events";
 
 /**
@@ -74,6 +75,9 @@ type ClientRow = {
   brand_voice: string | null;
   seo_keywords: string[] | null;
   base_hashtags: string[] | null;
+  caption_instructions: string | null;
+  caption_examples: string[] | null;
+  learn_from_approved: boolean | null;
   post_to_fb: boolean;
   post_to_ig: boolean;
   gbp_enabled: boolean;
@@ -83,7 +87,7 @@ type ClientRow = {
   nudge_audience: "approvers" | "techs" | "both";
 };
 const CLIENT_COLS =
-  "id, name, active, timezone, phone_display, website, brand_voice, seo_keywords, base_hashtags, post_to_fb, post_to_ig, gbp_enabled, reminder_hours, amber_days, red_days, nudge_audience";
+  "id, name, active, timezone, phone_display, website, brand_voice, seo_keywords, base_hashtags, post_to_fb, post_to_ig, gbp_enabled, reminder_hours, amber_days, red_days, nudge_audience, caption_instructions, caption_examples, learn_from_approved";
 const POST_COLS =
   "id, client_id, status, attempt, photo_path, service_label, service_short, city, reject_note, history, caption, hashtags, alt_text, design_url, publish_started_at, scheduled_for, source";
 
@@ -136,7 +140,8 @@ export async function generateJob(postId: string): Promise<GenerateJob | null> {
     await db().rpc("mark_failed", { p_post: post.id, p_error: "The job photo is missing.", p_actor: ACTOR });
     return null;
   }
-  const { system, user } = buildCopyPrompt(copyContext(post, client));
+  const training = await loadCopyTraining(client, post.id);
+  const { system, user } = buildCopyPrompt({ ...copyContext(post, client), ...training });
   return {
     type: "generate",
     post_id: post.id,

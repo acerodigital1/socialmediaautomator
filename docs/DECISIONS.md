@@ -376,3 +376,12 @@ Names come from the reply, then this client's `members`, then the names stored i
 - **Approval:** the same screens, marked "Technician's own design" (no "Version x of y"). Rejecting can only **send it back to the technician** (FIX, note required); `decide_post` refuses REJECT for own designs. In the fix panel the technician can replace the design (used as it is, no template) and/or edit the caption.
 - **Guards:** the n8n generate/record steps ignore own designs; admin Retry/Requeue are refused for an own design that failed before publishing (ask the technician to send it again); Re-render re-processes the uploaded design.
 - **Limits:** own designs that are pending count toward `max_pending` like any other post; the daily post limit applies as usual. The technician's choice of mode is remembered on the phone.
+
+## Training the AI on captions
+
+**D89: Admins can teach the AI how to write captions (requested by Deepak).** Three layers, all in the prompt the app builds for n8n (so no n8n change):
+- **Master writing rules (Admin → Settings):** editable text for every client, stored in `app_settings` (`caption_rules`, migration 000014, service role only). Empty or unchanged = the built-in default (`DEFAULT_CAPTION_RULES`). The output format after them (lengths, call to action with the phone, hashtags, JSON shape) stays fixed in code, because the app parses the answer.
+- **Per client (client → Caption writing (AI)):** brand voice, SEO keywords and base hashtags as before, plus **instructions** (up to 2,000 characters; they win over the master rules) and up to **5 example captions** the client likes (style examples, "never copy them").
+- **Learning from approved posts:** on by default per client (`learn_from_approved`). The AI also sees the captions of the client's 5 most recently approved AI posts (status publishing/posted, newest decision first), including approvers' caption edits. Own designs (D88) are left out.
+- **Preview:** "Preview what the AI is told" on the client page shows the exact system and user prompt for the next photo (`GET /api/admin/clients/:id/prompt-preview`); nothing is sent to the AI.
+- Changes apply to the next post that goes to the AI; posts already written aren't rewritten.

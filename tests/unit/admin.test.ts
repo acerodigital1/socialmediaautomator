@@ -90,6 +90,14 @@ describe("admin contracts", () => {
     expect(ClientUpdate.safeParse({ amber_days: 3, red_days: 5 }).success).toBe(true);
     expect(ClientUpdate.safeParse({ logo_path: "brand/atp/logo.png" }).success).toBe(true);
     expect(ClientUpdate.safeParse({ logo_path: "../secret" }).success).toBe(false);
+    expect(
+      ClientUpdate.safeParse({
+        caption_instructions: "Say 24/7",
+        caption_examples: ["One", "Two"],
+        learn_from_approved: false,
+      }).success,
+    ).toBe(true);
+    expect(ClientUpdate.safeParse({ caption_examples: ["1", "2", "3", "4", "5", "6"] }).success).toBe(false);
   });
 
   test("PIN, invite, Meta, post action", () => {

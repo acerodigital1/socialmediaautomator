@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { buildCopyPrompt, parseAiCopy, type CopyContext } from "@/lib/n8n/copy-prompt";
+import {
+  DEFAULT_CAPTION_RULES,
+  buildCopyPrompt,
+  parseAiCopy,
+  type CopyContext,
+} from "@/lib/n8n/copy-prompt";
 
 const ctx: CopyContext = {
   clientName: "Anytime Plumbing 365",
@@ -36,6 +41,39 @@ describe("buildCopyPrompt", () => {
     expect(p.user).toContain("NEW VERSION");
     expect(p.user).toContain("Old headline");
     expect(p.user).toContain('follow the approver\'s latest note: "Mention same-day service"');
+  });
+});
+
+describe("caption training (D89)", () => {
+  test("default rules when none are saved; saved rules replace them, the format stays", () => {
+    expect(buildCopyPrompt(ctx).system).toContain(DEFAULT_CAPTION_RULES);
+    const p = buildCopyPrompt({ ...ctx, rules: "- Always sound calm.\n- Use short words." });
+    expect(p.system).toContain("- Always sound calm.");
+    expect(p.system).not.toContain("Never invent prices");
+    expect(p.system).toContain('{"headline"');
+    expect(p.system).toContain("at most 700 characters");
+  });
+
+  test("client instructions come after the rules and win over them", () => {
+    const p = buildCopyPrompt({ ...ctx, instructions: "Always mention we're open 24/7." });
+    const s = p.system;
+    expect(s).toContain("Instructions from Anytime Plumbing 365 (follow these; they win");
+    expect(s.indexOf("open 24/7")).toBeGreaterThan(s.indexOf("Writing rules:"));
+    expect(s.indexOf("open 24/7")).toBeLessThan(s.indexOf("Output format"));
+    expect(buildCopyPrompt(ctx).system).not.toContain("Instructions from");
+  });
+
+  test("liked examples and approved captions are style examples (deduped, at most 5 approved)", () => {
+    const p = buildCopyPrompt({
+      ...ctx,
+      examples: ["Liked one.\nTwo lines."],
+      approved: ["Liked one.\nTwo lines.", "A1", "A2", "A3", "A4", "A5", "A6"],
+    });
+    expect(p.user).toContain("Style examples");
+    expect(p.user).toContain("- Example the business likes: Liked one. Two lines.");
+    expect(p.user.match(/Recently approved:/g)).toHaveLength(5);
+    expect(p.user).not.toContain("A6");
+    expect(buildCopyPrompt(ctx).user).not.toContain("Style examples");
   });
 });
 

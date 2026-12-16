@@ -430,9 +430,16 @@ function CopySection({ c, patch }: SectionProps) {
   const [voice, setVoice] = useState(c.brand_voice ?? "");
   const [keywords, setKeywords] = useState(c.seo_keywords.join(", "));
   const [hashtags, setHashtags] = useState(c.base_hashtags.join(" "));
+  const [instructions, setInstructions] = useState(c.caption_instructions ?? "");
+  const [examples, setExamples] = useState<string[]>(c.caption_examples.length ? c.caption_examples : [""]);
+  const [learn, setLearn] = useState(c.learn_from_approved);
   const a = useAction();
   return (
-    <Section id="copy" title="Copy guidance" description="n8n gives this to the AI that writes captions.">
+    <Section
+      id="copy"
+      title="Caption writing (AI)"
+      description="How the AI writes this client's captions. The general rules for every client are in Settings."
+    >
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -449,7 +456,10 @@ function CopySection({ c, patch }: SectionProps) {
                 .map((h) => h.trim())
                 .filter(Boolean)
                 .map((h) => (h.startsWith("#") ? h : `#${h}`)),
-            }).then(() => "Copy guidance saved."),
+              caption_instructions: instructions.trim() || null,
+              caption_examples: examples.map((x) => x.trim()).filter(Boolean),
+              learn_from_approved: learn,
+            }).then(() => "Caption writing saved. The next AI post uses it."),
           );
         }}
       >
@@ -463,6 +473,65 @@ function CopySection({ c, patch }: SectionProps) {
             placeholder="Friendly, local and straightforward. No hype."
           />
         </Field>
+        <Field
+          label="Instructions for the AI"
+          htmlFor="cp-instr"
+          hint="Anything this client wants or never wants. These win over the general rules."
+        >
+          <textarea
+            id="cp-instr"
+            rows={4}
+            maxLength={2000}
+            className={`${inputClass} py-2`}
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+            placeholder={
+              'Always mention we\'re open 24/7.\nNever use the word "cheap".\nSay "our team", not "our technician".'
+            }
+          />
+        </Field>
+        <fieldset className="space-y-2">
+          <legend className="font-medium">Example captions the client likes</legend>
+          <p className="text-xs text-neutral-500">
+            Up to 5. The AI copies their style and length, not their words.
+          </p>
+          {examples.map((ex, i) => (
+            <div key={i} className="flex items-start gap-2">
+              <textarea
+                aria-label={`Example caption ${i + 1}`}
+                rows={3}
+                maxLength={700}
+                className={`${inputClass} py-2`}
+                value={ex}
+                onChange={(e) => setExamples((xs) => xs.map((x, j) => (j === i ? e.target.value : x)))}
+              />
+              <button
+                type="button"
+                aria-label={`Remove example ${i + 1}`}
+                onClick={() => setExamples((xs) => (xs.length > 1 ? xs.filter((_, j) => j !== i) : [""]))}
+                className="min-h-11 px-2 text-sm font-semibold text-red-700 underline"
+              >
+                Remove
+              </button>
+            </div>
+          ))}
+          {examples.length < 5 && (
+            <button
+              type="button"
+              onClick={() => setExamples((xs) => [...xs, ""])}
+              className="min-h-10 text-sm font-semibold underline"
+            >
+              + Add an example
+            </button>
+          )}
+        </fieldset>
+        <Toggle
+          id="cp-learn"
+          label="Learn from approved posts"
+          hint="The AI also sees this client's 5 most recently approved captions, including the approver's edits, so it picks up their style over time."
+          checked={learn}
+          onChange={setLearn}
+        />
         <Field label="SEO keywords" htmlFor="cp-kw" hint="Comma-separated.">
           <input
             id="cp-kw"
@@ -485,6 +554,7 @@ function CopySection({ c, patch }: SectionProps) {
         </Field>
         <SaveButton status={a.status} />
       </form>
+      <PromptPreview clientId={c.id} />
     </Section>
   );
 }
@@ -987,5 +1057,47 @@ function TechRow({ tech: t, reload }: { tech: Data["techs"][number]; reload: () 
       )}
       {!editing && <StatusText status={pinA.status} />}
     </li>
+  );
+}
+
+/** Shows the exact prompt the AI gets for this client's next photo (D89). Nothing is sent. */
+function PromptPreview({ clientId }: { clientId: string }) {
+  const [prompt, setPrompt] = useState<{ system: string; user: string; approved_examples: number } | null>(
+    null,
+  );
+  const a = useAction();
+  return (
+    <div className="space-y-2 border-t border-neutral-100 pt-4">
+      <button
+        type="button"
+        onClick={() =>
+          void a.run(async () => {
+            setPrompt(
+              await api<{ system: string; user: string; approved_examples: number }>(
+                `/api/admin/clients/${clientId}/prompt-preview`,
+              ),
+            );
+            return "Preview ready. Save first to see unsaved changes.";
+          })
+        }
+        className="min-h-10 text-sm font-semibold underline"
+      >
+        {prompt ? "Refresh the AI prompt preview" : "Preview what the AI is told"}
+      </button>
+      <StatusText status={a.status} />
+      {prompt && (
+        <div className="space-y-2 text-xs">
+          <p className="text-neutral-600">
+            For this client&apos;s first service and city. Recently approved captions included:{" "}
+            {prompt.approved_examples}.
+          </p>
+          <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-lg bg-neutral-50 p-3">
+            {prompt.system}
+            {"\n\n— — —\n\n"}
+            {prompt.user}
+          </pre>
+        </div>
+      )}
+    </div>
   );
 }

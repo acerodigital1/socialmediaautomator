@@ -2,7 +2,7 @@ import "server-only";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
 const CLIENT_COLUMNS =
-  "id, slug, name, active, timezone, brand_primary, brand_secondary, phone_display, website, logo_path, brand_voice, seo_keywords, base_hashtags, services, cities, post_to_fb, post_to_ig, gbp_enabled, max_pending, max_attempts, reminder_hours, auto_scrap_hours, amber_days, red_days, nudge_audience, show_raw_photo, max_posts_per_day, publish_from_hour, template_a, template_b, created_at";
+  "id, slug, name, active, timezone, brand_primary, brand_secondary, phone_display, website, logo_path, brand_voice, caption_instructions, caption_examples, learn_from_approved, seo_keywords, base_hashtags, services, cities, post_to_fb, post_to_ig, gbp_enabled, max_pending, max_attempts, reminder_hours, auto_scrap_hours, amber_days, red_days, nudge_audience, show_raw_photo, max_posts_per_day, publish_from_hour, template_a, template_b, created_at";
 
 export type AdminClientSettings = {
   id: string;
@@ -16,6 +16,9 @@ export type AdminClientSettings = {
   website: string | null;
   logo_path: string | null;
   brand_voice: string | null;
+  caption_instructions: string | null;
+  caption_examples: string[];
+  learn_from_approved: boolean;
   seo_keywords: string[];
   base_hashtags: string[];
   services: { label: string; short: string }[];
