@@ -2,6 +2,12 @@ import "server-only";
 import { buildCopyPrompt, type CopyContext } from "@/lib/n8n/copy-prompt";
 import { loadCopyTraining } from "@/lib/n8n/copy-training";
 import { PipelineError } from "@/lib/pipeline/render-post";
+import {
+  getPageToken,
+  recentFacebookImages,
+  recentInstagramImages,
+  type SocialImage,
+} from "@/lib/meta/graph";
 import { notifyClient } from "@/lib/push/notify";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import {
@@ -9,6 +15,10 @@ import {
   CALENDAR_MIN_NOTICE_DAYS,
   buildCalendarPrompt,
   buildImagePrompt,
+  buildStylePrompt,
+  parseStyle,
+  STYLE_IMAGES,
+  type StyleSource,
   calendarSlots,
   localMonth,
   monthLabel,
@@ -79,9 +89,13 @@ type CalClient = {
   calendar_hour: number;
   calendar_reminder_hours: number;
   competitors: string[] | null;
+  brand_primary: string;
+  brand_secondary: string;
+  image_instructions: string | null;
+  visual_style: string | null;
 };
 const CLIENT_COLS =
-  "id, slug, name, active, timezone, phone_display, website, brand_voice, seo_keywords, base_hashtags, services, cities, caption_instructions, caption_examples, learn_from_approved, calendar_enabled, calendar_days, calendar_hour, calendar_reminder_hours, competitors";
+  "id, slug, name, active, timezone, phone_display, website, brand_voice, seo_keywords, base_hashtags, services, cities, caption_instructions, caption_examples, learn_from_approved, calendar_enabled, calendar_days, calendar_hour, calendar_reminder_hours, competitors, brand_primary, brand_secondary, image_instructions, visual_style";
 
 type CalendarRow = {
   id: string;
@@ -297,6 +311,10 @@ export async function calendarPostJob(postId: string): Promise<ImageJob | Calend
       topic: item?.topic ?? post.service_label,
       city: post.city,
       rejectNote: post.attempt >= 2 ? post.reject_note : null,
+      brandColors: [client.brand_primary, client.brand_secondary],
+      instructions: client.image_instructions,
+      style: client.visual_style,
+      lessons: await pictureLessons(client.id, post.id),
     });
     const upload = await db()
       .storage.from("uploads")
@@ -491,16 +509,156 @@ export async function calendarSweep(clientId: string): Promise<{
   return { jobs, reminded, created };
 }
 
+/** What approvers asked to change on earlier AI calendar posts (last 120 days): avoid it (D91). */
+async function pictureLessons(clientId: string, excludePostId: string): Promise<string[]> {
+  const { data } = await db()
+    .from("posts")
+    .select("id, history, reject_note")
+    .eq("client_id", clientId)
+    .eq("source", "calendar")
+    .gte("created_at", new Date(Date.now() - 120 * 86400_000).toISOString())
+    .order("created_at", { ascending: false })
+    .limit(30);
+  const notes: string[] = [];
+  for (const p of data ?? []) {
+    if (p.id === excludePostId) continue;
+    for (const h of (p.history ?? []) as { kind?: string; note?: string | null }[]) {
+      if (h.kind === "rejected" && h.note?.trim()) notes.push(h.note.trim().slice(0, 200));
+    }
+  }
+  return notes.slice(0, 6);
+}
+
+export type StyleJob = {
+  type: "style";
+  client_id: string;
+  prompt: string;
+  /** Comma-separated picture URLs for the vision model, in the order the prompt lists them. */
+  image_urls: string;
+  sources: { instagram: number; facebook: number; approved: number };
+};
+
+/** Learn again after this long (the daily run refreshes it monthly). */
+const STYLE_MAX_AGE_MS = 28 * 86400_000;
+
+/**
+ * The style-learning job (D91): the client's most-liked and latest Instagram/Facebook pictures,
+ * plus the job photos of recently approved posts, for the vision model to turn into a style guide.
+ */
+export async function styleJob(clientId: string): Promise<StyleJob | null> {
+  const client = await loadClient(clientId);
+  const { data: secrets } = await db()
+    .from("client_secrets")
+    .select("fb_page_id, ig_user_id, meta_page_token")
+    .eq("client_id", clientId)
+    .maybeSingle<{ fb_page_id: string | null; ig_user_id: string | null; meta_page_token: string | null }>();
+
+  let social: SocialImage[] = [];
+  const token = secrets?.meta_page_token;
+  if (token && secrets?.ig_user_id) {
+    const ig = await recentInstagramImages(secrets.ig_user_id, token);
+    if (ig.ok) social = ig.data;
+  }
+  if (token && secrets?.fb_page_id && social.length < 4) {
+    const pt = await getPageToken(secrets.fb_page_id, token);
+    const fb = pt.ok ? await recentFacebookImages(secrets.fb_page_id, pt.data) : pt;
+    if (fb.ok) social = [...social, ...fb.data];
+  }
+  // The most liked first, then the latest, without repeats.
+  const byLikes = [...social].filter((s) => s.likes !== null).sort((a, b) => (b.likes ?? 0) - (a.likes ?? 0));
+  const picked: SocialImage[] = [];
+  for (const s of [...byLikes.slice(0, 3), ...social]) {
+    if (picked.length >= STYLE_IMAGES - 3) break;
+    if (!picked.some((p) => p.image_url === s.image_url)) picked.push(s);
+  }
+
+  // Job photos of the latest approved posts (the real photos, before the template).
+  const { data: approved } = await db()
+    .from("posts")
+    .select("photo_path, service_label")
+    .eq("client_id", clientId)
+    .in("source", ["ai", "calendar"])
+    .in("status", ["publishing", "posted"])
+    .order("decided_at", { ascending: false, nullsFirst: false })
+    .limit(STYLE_IMAGES - picked.length);
+  const approvedUrls: StyleSource[] = [];
+  for (const p of approved ?? []) {
+    const signed = await db()
+      .storage.from("uploads")
+      .createSignedUrl((p.photo_path as string).replace(/^uploads\//, ""), 3600);
+    if (signed.data?.signedUrl) {
+      approvedUrls.push({
+        url: signed.data.signedUrl,
+        label: `Approved post photo (${p.service_label as string})`,
+      });
+    }
+  }
+
+  const sources: StyleSource[] = [
+    ...picked.map((s) => ({
+      url: s.image_url,
+      label: `${s.platform === "instagram" ? "Instagram" : "Facebook"} post${s.at ? ` from ${s.at.slice(0, 10)}` : ""}${s.likes !== null ? `, ${s.likes} likes` : ""}${s.caption ? `: "${s.caption.replace(/\s+/g, " ").slice(0, 80)}"` : ""}`,
+    })),
+    ...approvedUrls,
+  ].filter((s) => !s.url.includes(","));
+  if (sources.length === 0) return null;
+  return {
+    type: "style",
+    client_id: clientId,
+    prompt: buildStylePrompt({
+      clientName: client.name,
+      services: (client.services ?? []).map((s) => s.label),
+      sources,
+      instructions: client.image_instructions,
+    }),
+    image_urls: sources.map((s) => s.url).join(","),
+    sources: {
+      instagram: picked.filter((p) => p.platform === "instagram").length,
+      facebook: picked.filter((p) => p.platform === "facebook").length,
+      approved: approvedUrls.length,
+    },
+  };
+}
+
+/** n8n reports the learned style guide (or an error). */
+export async function recordStyle(
+  clientId: string,
+  input: { result?: unknown; error?: string | null; sources?: Record<string, number> },
+): Promise<{ status: string; message?: string; style?: string }> {
+  if (input.error) {
+    console.error("[style]", clientId, input.error);
+    return { status: "failed", message: input.error.slice(0, 500) };
+  }
+  const parsed = parseStyle(input.result);
+  if (!parsed.ok) return { status: "failed", message: parsed.message };
+  const { error } = await db()
+    .from("clients")
+    .update({
+      visual_style: parsed.style,
+      visual_style_at: new Date().toISOString(),
+      visual_style_sources: { ...(input.sources ?? {}), notes: parsed.notes },
+    })
+    .eq("id", clientId);
+  if (error) throw new Error(`Couldn't save the style: ${error.message}`);
+  return { status: "saved", style: parsed.style };
+}
+
 /** Daily: every client with the calendar on gets this month's calendar if it has none yet. */
-export async function calendarDaily(now = new Date()): Promise<CalendarJob[]> {
+export async function calendarDaily(now = new Date()): Promise<(CalendarJob | StyleJob)[]> {
   const { data: clients } = await db()
     .from("clients")
-    .select("id, timezone")
+    .select("id, timezone, visual_style_at")
     .eq("active", true)
     .eq("calendar_enabled", true);
-  const jobs: CalendarJob[] = [];
+  const jobs: (CalendarJob | StyleJob)[] = [];
   for (const c of clients ?? []) {
     try {
+      // Refresh the learned picture style about once a month (D91).
+      const learnedAt = c.visual_style_at ? new Date(c.visual_style_at as string).getTime() : 0;
+      if (now.getTime() - learnedAt > STYLE_MAX_AGE_MS) {
+        const sj = await styleJob(c.id as string).catch(() => null);
+        if (sj) jobs.push(sj);
+      }
       const month = targetMonth(c.timezone as string, "this", now);
       const { data: existing } = await db()
         .from("content_calendars")

@@ -22,8 +22,17 @@ export default async function LoginPage({
     <main className="flex min-h-dvh items-center justify-center bg-neutral-50 px-4 py-10">
       <div className="w-full max-w-sm space-y-6 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="space-y-1">
-          <Image src="/brand/acero-logo.png" alt="Acero Digital" width={600} height={169} priority className="h-12 w-auto" />
-          <p className="pt-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">ACERO Posting Tool</p>
+          <Image
+            src="/brand/acero-logo.png"
+            alt="Acero Digital"
+            width={600}
+            height={169}
+            priority
+            className="h-12 w-auto"
+          />
+          <p className="pt-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">
+            ACERO Posting Tool
+          </p>
           <h1 className="text-2xl font-bold text-neutral-900">Log in</h1>
           <p className="text-neutral-600">We&apos;ll email you a one-time link. No password needed.</p>
         </div>

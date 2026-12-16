@@ -2,7 +2,7 @@ import "server-only";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
 const CLIENT_COLUMNS =
-  "id, slug, name, active, timezone, brand_primary, brand_secondary, phone_display, website, logo_path, brand_voice, caption_instructions, caption_examples, learn_from_approved, seo_keywords, base_hashtags, services, cities, post_to_fb, post_to_ig, gbp_enabled, max_pending, max_attempts, reminder_hours, auto_scrap_hours, amber_days, red_days, nudge_audience, show_raw_photo, max_posts_per_day, publish_from_hour, calendar_enabled, calendar_days, calendar_hour, calendar_reminder_hours, competitors, template_a, template_b, created_at";
+  "id, slug, name, active, timezone, brand_primary, brand_secondary, phone_display, website, logo_path, brand_voice, caption_instructions, caption_examples, learn_from_approved, seo_keywords, base_hashtags, services, cities, post_to_fb, post_to_ig, gbp_enabled, max_pending, max_attempts, reminder_hours, auto_scrap_hours, amber_days, red_days, nudge_audience, show_raw_photo, max_posts_per_day, publish_from_hour, calendar_enabled, calendar_days, calendar_hour, calendar_reminder_hours, competitors, image_instructions, visual_style, visual_style_at, visual_style_sources, template_a, template_b, created_at";
 
 export type AdminClientSettings = {
   id: string;
@@ -43,6 +43,11 @@ export type AdminClientSettings = {
   calendar_hour: number;
   calendar_reminder_hours: number;
   competitors: string[];
+  /** AI pictures (D91). */
+  image_instructions: string | null;
+  visual_style: string | null;
+  visual_style_at: string | null;
+  visual_style_sources: { instagram?: number; facebook?: number; approved?: number; notes?: string | null };
   created_at: string;
   has_template_a: boolean;
   has_template_b: boolean;

@@ -1,10 +1,5 @@
 import { describe, expect, test } from "vitest";
-import {
-  DEFAULT_CAPTION_RULES,
-  buildCopyPrompt,
-  parseAiCopy,
-  type CopyContext,
-} from "@/lib/n8n/copy-prompt";
+import { DEFAULT_CAPTION_RULES, buildCopyPrompt, parseAiCopy, type CopyContext } from "@/lib/n8n/copy-prompt";
 
 const ctx: CopyContext = {
   clientName: "Anytime Plumbing 365",

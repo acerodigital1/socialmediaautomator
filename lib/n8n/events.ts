@@ -23,8 +23,12 @@ export const CalendarEvent = z.object({
   calendar_id: z.uuid(),
 });
 
+/** Learn the client's picture style again (D91). */
+export const StyleEvent = z.object({ event: z.literal("style"), client_id: z.uuid() });
+
 export const N8nEvent = z.discriminatedUnion("event", [
   CalendarEvent,
+  StyleEvent,
   PostQueuedEvent,
   DecisionEvent,
   SyncPlatformsEvent,

@@ -190,25 +190,25 @@ export type CalendarItemInput = {
 };
 
 /** Finds the model's text (or object) in whatever shape n8n hands over (Responses API etc.). */
-export function findModelText(raw: unknown, depth = 0): unknown {
+export function findModelText(raw: unknown, marker = "posts", depth = 0): unknown {
   if (depth > 8 || raw === null || raw === undefined) return raw;
   if (typeof raw === "string") return raw;
+  const hit = (v: unknown) => typeof v === "string" || (!!v && typeof v === "object" && marker in v);
   if (Array.isArray(raw)) {
     for (const entry of raw) {
-      const found = findModelText(entry, depth + 1);
-      if (typeof found === "string" || (found && typeof found === "object" && "posts" in found)) return found;
+      const found = findModelText(entry, marker, depth + 1);
+      if (hit(found)) return found;
     }
     return raw;
   }
   if (typeof raw === "object") {
     const o = raw as Record<string, unknown>;
-    if ("posts" in o) return o;
+    if (marker in o) return o;
     if (o.type === "output_text" && typeof o.text === "string") return o.text;
-    for (const key of ["output", "content", "message", "text", "result"]) {
+    for (const key of ["output", "choices", "message", "content", "text", "result"]) {
       if (key in o) {
-        const found = findModelText(o[key], depth + 1);
-        if (typeof found === "string" || (found && typeof found === "object" && "posts" in found))
-          return found;
+        const found = findModelText(o[key], marker, depth + 1);
+        if (hit(found)) return found;
       }
     }
   }
@@ -267,23 +267,85 @@ export function parseCalendar(
   return { ok: true, summary: cal.data.research_summary.trim().slice(0, 4000), items };
 }
 
-/** The picture prompt for a calendar post (gpt-image). No text in the image: the template adds it. */
-export function buildImagePrompt(p: {
+const NAMED: [string, number, number, number][] = [
+  ["black", 0, 0, 0],
+  ["white", 255, 255, 255],
+  ["grey", 128, 128, 128],
+  ["light grey", 200, 200, 200],
+  ["red", 200, 30, 40],
+  ["dark red", 130, 20, 30],
+  ["orange", 240, 130, 30],
+  ["yellow", 250, 210, 40],
+  ["gold", 200, 160, 50],
+  ["green", 40, 150, 60],
+  ["dark green", 20, 80, 40],
+  ["teal", 20, 130, 130],
+  ["light blue", 120, 180, 230],
+  ["blue", 30, 90, 200],
+  ["navy blue", 15, 30, 90],
+  ["royal blue", 20, 20, 140],
+  ["purple", 110, 50, 150],
+  ["pink", 230, 120, 170],
+  ["brown", 120, 75, 40],
+  ["beige", 220, 200, 160],
+];
+
+/** "#011189" → "royal blue": a plain colour name the picture model understands. */
+export function colorName(hex: string): string {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!m) return hex;
+  const n = parseInt(m[1], 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  let best = NAMED[0];
+  let dist = Infinity;
+  for (const c of NAMED) {
+    const d = (c[1] - r) ** 2 + (c[2] - g) ** 2 + (c[3] - b) ** 2;
+    if (d < dist) [best, dist] = [c, d];
+  }
+  return best[0];
+}
+
+export type ImagePromptInput = {
   clientName: string;
   services: string[];
   imageBrief: string | null;
   topic: string;
   city: string | null;
   rejectNote?: string | null;
-}): string {
+  /** The client's brand colours as saved in Admin (D91). */
+  brandColors?: string[];
+  /** What the admin wants in or out of the pictures (wins over the learned style). */
+  instructions?: string | null;
+  /** The style guide learned from the client's social posts and approvals. */
+  style?: string | null;
+  /** What approvers asked to change on earlier AI pictures: avoid it. */
+  lessons?: string[];
+};
+
+/** The picture prompt for a calendar post (gpt-image). No text or logo: the template adds them. */
+export function buildImagePrompt(p: ImagePromptInput): string {
+  const colors = (p.brandColors ?? []).filter((c) => /^#?[0-9a-f]{6}$/i.test(c.trim()));
+  const lessons = [...new Set((p.lessons ?? []).map((l) => l.trim()).filter(Boolean))].slice(0, 6);
   return [
     `A realistic, professional photograph for a social media post by ${p.clientName}, a local home-services business (${p.services.slice(0, 4).join(", ") || "home services"}).`,
     `It illustrates: ${p.topic}.`,
     p.imageBrief ? `Scene: ${p.imageBrief}` : null,
     p.city ? `Setting: an ordinary home in or around ${p.city}, USA.` : null,
+    colors.length
+      ? `Brand colours: ${colors.map((c) => `${colorName(c)} (${c.startsWith("#") ? c : "#" + c})`).join(" and ")}. Work them into the scene as natural accents (for example a towel, a toolbox, a door, cushions or a work shirt), so the picture matches the business's branding without looking staged.`
+      : null,
+    p.style?.trim()
+      ? `House style (learned from the business's own posts that people liked and the approver accepted): ${p.style.trim()}`
+      : null,
+    p.instructions?.trim()
+      ? `The business's instructions for pictures (follow these first): ${p.instructions.trim()}`
+      : null,
+    lessons.length
+      ? `The approver rejected earlier AI pictures for these reasons; avoid them: ${lessons.map((l) => `"${l}"`).join("; ")}`
+      : null,
     "Natural light, clean and tidy, true-to-life colours, shot on a good camera. Portrait format.",
     "Keep the top third of the picture simple (a headline is placed there later).",
-    "No text, letters, numbers, logos, brand names, watermarks or signs anywhere in the image. No close-up or recognisable faces.",
+    "No text, letters, numbers, logos, brand names, watermarks or signs anywhere in the image (the business's real logo is added afterwards). No close-up or recognisable faces.",
     p.rejectNote?.trim()
       ? `The reviewer rejected the previous picture and asked: "${p.rejectNote.trim()}"`
       : null,
@@ -291,4 +353,59 @@ export function buildImagePrompt(p: {
     .filter(Boolean)
     .join("\n")
     .slice(0, 3800);
+}
+
+/** How many recent social pictures (and approved posts) the style job looks at. */
+export const STYLE_IMAGES = 8;
+
+export type StyleSource = { url: string; label: string };
+
+/** The prompt that learns a client's picture style from its own posts (D91). */
+export function buildStylePrompt(p: {
+  clientName: string;
+  services: string[];
+  sources: StyleSource[];
+  instructions?: string | null;
+}): string {
+  return [
+    `You help ${p.clientName}, a local home-services business (${p.services.slice(0, 6).join(", ") || "home services"}), make AI pictures for its social media posts that look like its own best posts.`,
+    "",
+    `You are shown ${p.sources.length} of its recent posts, in this order:`,
+    ...p.sources.map((s, i) => `${i + 1}. ${s.label}`),
+    "",
+    "Many of them have a design (logo, text, frames) around a photo: ignore that design, it is added separately. Look at the photographs themselves, and give more weight to the posts with the most likes and to the ones the approver approved.",
+    "Write a short style guide for an image generator: subjects and settings that work, camera angle and framing, light and time of day, colours and mood, how tidy or busy the scenes are, whether people appear (never faces close up), and anything to avoid. Concrete and visual, no marketing words, no text or logos in the pictures.",
+    p.instructions?.trim()
+      ? `The business's own picture instructions (the guide must not contradict them): ${p.instructions.trim()}`
+      : null,
+    "",
+    'Reply with JSON only: {"style": "the guide, at most 900 characters", "notes": "one sentence on what the most-liked posts have in common"}',
+  ]
+    .filter((l) => l !== null)
+    .join("\n");
+}
+
+/** Reads the style guide from the model's answer (object or JSON text). */
+export function parseStyle(
+  raw: unknown,
+): { ok: true; style: string; notes: string | null } | { ok: false; message: string } {
+  let value = findModelText(raw, "style");
+  if (typeof value === "string") {
+    const start = value.indexOf("{");
+    const end = value.lastIndexOf("}");
+    try {
+      value = JSON.parse(start >= 0 && end > start ? value.slice(start, end + 1) : value);
+    } catch {
+      return { ok: false, message: "The style answer wasn't valid JSON." };
+    }
+  }
+  const style = (value as { style?: unknown } | null)?.style;
+  if (typeof style !== "string" || style.trim().length < 20)
+    return { ok: false, message: "The style answer had no guide." };
+  const notes = (value as { notes?: unknown }).notes;
+  return {
+    ok: true,
+    style: style.replace(/\s+/g, " ").trim().slice(0, 2000),
+    notes: typeof notes === "string" ? notes.trim().slice(0, 300) : null,
+  };
 }

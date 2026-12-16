@@ -599,8 +599,11 @@ function CalendarSection({
   const [hour, setHour] = useState(c.calendar_hour);
   const [remind, setRemind] = useState(c.calendar_reminder_hours);
   const [competitors, setCompetitors] = useState(c.competitors.join("\n"));
+  const [imgInstr, setImgInstr] = useState(c.image_instructions ?? "");
+  const [style, setStyle] = useState(c.visual_style ?? "");
   const a = useAction();
   const gen = useAction();
+  const learn = useAction();
   const plan = (month: "this" | "next") =>
     void gen.run(async () => {
       const r = await api<{ month: string }>(`/api/admin/clients/${c.id}/calendar`, {
@@ -630,6 +633,8 @@ function CalendarSection({
                 .split(/\n|,/)
                 .map((x) => x.trim())
                 .filter(Boolean),
+              image_instructions: imgInstr.trim() || null,
+              visual_style: style.trim() || null,
             }).then(() => "Content calendar settings saved."),
           );
         }}
@@ -707,6 +712,71 @@ function CalendarSection({
             placeholder={"https://competitor-one.com\nhttps://www.facebook.com/competitortwo"}
           />
         </Field>
+        <fieldset className="space-y-3 rounded-lg border border-neutral-200 p-3">
+          <legend className="px-1 font-medium">AI pictures</legend>
+          <p className="text-xs text-neutral-500">
+            Every picture uses this client&apos;s brand colours ({c.brand_primary}, {c.brand_secondary}) as
+            accents in the scene. The real logo, headline and phone number are added by the client&apos;s
+            template, never drawn by the AI. Pictures also avoid what approvers asked to change on earlier AI
+            pictures.
+          </p>
+          <Field
+            label="Picture instructions"
+            htmlFor="cal-img"
+            hint="What the pictures should or shouldn't show. These win over the learned style."
+          >
+            <textarea
+              id="cal-img"
+              rows={3}
+              maxLength={1500}
+              className={`${inputClass} py-2`}
+              value={imgInstr}
+              onChange={(e) => setImgInstr(e.target.value)}
+              placeholder={
+                "Brick homes typical of Dallas suburbs.\nShow a technician in a navy work shirt from behind, never a face.\nNo snow scenes."
+              }
+            />
+          </Field>
+          <Field
+            label="Learned picture style"
+            htmlFor="cal-style"
+            hint={
+              c.visual_style_at
+                ? `Learned ${new Date(c.visual_style_at).toLocaleDateString()} from ${c.visual_style_sources.instagram ?? 0} Instagram, ${c.visual_style_sources.facebook ?? 0} Facebook and ${c.visual_style_sources.approved ?? 0} approved posts (most-liked first). Relearned every month; you can edit it.`
+                : "Not learned yet. It's learned from the client's Facebook/Instagram posts (most-liked first) and approved posts, every month."
+            }
+          >
+            <textarea
+              id="cal-style"
+              rows={5}
+              maxLength={2000}
+              className={`${inputClass} py-2`}
+              value={style}
+              onChange={(e) => setStyle(e.target.value)}
+            />
+          </Field>
+          {c.visual_style_sources.notes && (
+            <p className="text-xs text-neutral-600">
+              What their most-liked posts share: {c.visual_style_sources.notes}
+            </p>
+          )}
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              disabled={learn.status.kind === "busy"}
+              onClick={() =>
+                void learn.run(async () => {
+                  await api(`/api/admin/clients/${c.id}/style`, { method: "POST" });
+                  return "Learning from the latest posts. Reload this page in a minute to see the new style.";
+                })
+              }
+              className="min-h-10 rounded-lg border border-neutral-300 px-3 text-sm font-semibold disabled:opacity-50"
+            >
+              Learn the style again now
+            </button>
+            <StatusText status={learn.status} />
+          </div>
+        </fieldset>
         <SaveButton status={a.status} disabled={days.length === 0} />
       </form>
 

@@ -75,6 +75,9 @@ export const ClientUpdate = z
     calendar_hour: z.number().int().min(0).max(23),
     calendar_reminder_hours: z.number().int().min(1).max(72),
     competitors: z.array(trimmed(200).min(3)).max(10, "Up to 10 competitors."),
+    /** AI pictures (D91): the admin's instructions and the learned style (editable). */
+    image_instructions: trimmed(1500).nullable(),
+    visual_style: trimmed(2000).nullable(),
   })
   .partial()
   .strict()

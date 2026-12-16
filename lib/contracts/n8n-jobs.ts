@@ -27,3 +27,13 @@ export const ImageDoneRequest = z
     error: z.string().max(2000).nullable().optional(),
   })
   .strict();
+
+/** POST /api/internal/client/:id/style: the learned picture style guide (D91), or an error. */
+export const StyleResultRequest = z
+  .object({
+    result: z.unknown().optional(),
+    error: z.string().max(2000).nullable().optional(),
+    sources: z.record(z.string(), z.number()).optional(),
+  })
+  .strict()
+  .refine((v) => v.result !== undefined || !!v.error, { message: "Send result or error." });

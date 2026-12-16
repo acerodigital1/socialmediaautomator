@@ -51,10 +51,9 @@ beforeAll(async () => {
   await addMember(db, platformAdmin, null, "admin", "Acero Admin");
   postA = (await createPost(db, clientA)).id;
   postB = (await createPost(db, clientB)).id;
-  await db.query(
-    "insert into public.client_secrets (client_id, meta_page_token) values ($1, 'SECRET')",
-    [clientA.id],
-  );
+  await db.query("insert into public.client_secrets (client_id, meta_page_token) values ($1, 'SECRET')", [
+    clientA.id,
+  ]);
   await db.query(
     "insert into public.platform_status (client_id, platform) values ($1, 'facebook'), ($2, 'facebook')",
     [clientA.id, clientB.id],

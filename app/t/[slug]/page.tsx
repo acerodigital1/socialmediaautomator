@@ -22,7 +22,9 @@ async function loadClient(slug: string): Promise<ClientRow | null> {
   if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(slug)) return null;
   const { data } = await createSupabaseServiceClient()
     .from("clients")
-    .select("id, slug, name, active, brand_primary, brand_secondary, logo_path, services, cities, base_hashtags")
+    .select(
+      "id, slug, name, active, brand_primary, brand_secondary, logo_path, services, cities, base_hashtags",
+    )
     .eq("slug", slug)
     .maybeSingle<ClientRow>();
   return data?.active ? data : null;

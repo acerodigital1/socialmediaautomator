@@ -6,7 +6,9 @@ import {
   calendarPostJob,
   calendarSweep,
   type CalendarJob,
+  styleJob,
   type ImageJob,
+  type StyleJob,
 } from "@/lib/calendar/jobs";
 import { getPageToken, lastFacebookPost, lastInstagramPost } from "@/lib/meta/graph";
 import { postToFacebook, postToInstagram } from "@/lib/meta/publish";
@@ -51,7 +53,7 @@ export type GenerateJob = {
   prompt: string;
 };
 export type PublishJob = { type: "publish"; post_id: string; client_id: string };
-export type Job = GenerateJob | PublishJob | ImageJob | CalendarJob;
+export type Job = GenerateJob | PublishJob | ImageJob | CalendarJob | StyleJob;
 
 type PostRow = {
   id: string;
@@ -254,6 +256,10 @@ export async function jobsForEvent(event: N8nEvent): Promise<Job[]> {
       return [];
     case "calendar": {
       const j = await calendarJob(event.calendar_id);
+      return j ? [j] : [];
+    }
+    case "style": {
+      const j = await styleJob(event.client_id);
       return j ? [j] : [];
     }
   }

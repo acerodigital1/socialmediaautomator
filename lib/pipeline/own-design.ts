@@ -32,7 +32,9 @@ export async function fitForInstagram(
   }
   const padded = extend.left + extend.right + extend.top + extend.bottom > 0;
   const base = padded
-    ? await sharp(rotated.data).extend({ ...extend, background: "#ffffff" }).toBuffer()
+    ? await sharp(rotated.data)
+        .extend({ ...extend, background: "#ffffff" })
+        .toBuffer()
     : rotated.data;
   const out = await sharp(base)
     .resize({ width: OWN_DESIGN_WIDTH })

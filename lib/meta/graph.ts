@@ -94,3 +94,104 @@ export async function lastInstagramPost(
   const p = r.data.data?.[0];
   return { ok: true, data: { at: p?.timestamp ?? null, url: p?.permalink ?? null } };
 }
+
+/** A recent post with a picture, for learning the client's picture style (D91). */
+export type SocialImage = {
+  platform: "instagram" | "facebook";
+  image_url: string;
+  caption: string | null;
+  at: string | null;
+  /** Likes (Instagram) or reactions (Facebook); null when Meta doesn't give them. */
+  likes: number | null;
+  comments: number | null;
+};
+
+/** The Instagram account's recent pictures (images, carousel covers, video thumbnails). */
+export async function recentInstagramImages(
+  igUserId: string,
+  token: string,
+  limit = 25,
+  fetchImpl?: typeof fetch,
+): Promise<GraphResult<SocialImage[]>> {
+  type Media = {
+    media_type?: string;
+    media_url?: string;
+    thumbnail_url?: string;
+    caption?: string;
+    timestamp?: string;
+    like_count?: number;
+    comments_count?: number;
+  };
+  const r = await graphGet<{ data?: Media[] }>(
+    `${igUserId}/media`,
+    token,
+    {
+      fields: "media_type,media_url,thumbnail_url,caption,timestamp,like_count,comments_count",
+      limit: String(limit),
+    },
+    fetchImpl,
+  );
+  if (!r.ok) return r;
+  return {
+    ok: true,
+    data: (r.data.data ?? [])
+      .map((m) => ({
+        platform: "instagram" as const,
+        image_url: (m.media_type === "VIDEO" ? m.thumbnail_url : m.media_url) ?? "",
+        caption: m.caption ?? null,
+        at: m.timestamp ?? null,
+        likes: typeof m.like_count === "number" ? m.like_count : null,
+        comments: typeof m.comments_count === "number" ? m.comments_count : null,
+      }))
+      .filter((m) => m.image_url),
+  };
+}
+
+/** The Page's recent posts that have a picture (reactions when the token may read them). */
+export async function recentFacebookImages(
+  pageId: string,
+  pageToken: string,
+  limit = 25,
+  fetchImpl?: typeof fetch,
+): Promise<GraphResult<SocialImage[]>> {
+  type Post = {
+    full_picture?: string;
+    message?: string;
+    created_time?: string;
+    reactions?: { summary?: { total_count?: number } };
+    comments?: { summary?: { total_count?: number } };
+  };
+  let r = await graphGet<{ data?: Post[] }>(
+    `${pageId}/posts`,
+    pageToken,
+    {
+      fields:
+        "full_picture,message,created_time,reactions.summary(true).limit(0),comments.summary(true).limit(0)",
+      limit: String(limit),
+    },
+    fetchImpl,
+  );
+  // Reactions need pages_read_engagement; without it, still learn from the pictures.
+  if (!r.ok) {
+    r = await graphGet<{ data?: Post[] }>(
+      `${pageId}/posts`,
+      pageToken,
+      { fields: "full_picture,message,created_time", limit: String(limit) },
+      fetchImpl,
+    );
+  }
+  if (!r.ok) return r;
+  return {
+    ok: true,
+    data: (r.data.data ?? [])
+      .filter((p) => p.full_picture)
+      .map((p) => ({
+        platform: "facebook" as const,
+        image_url: p.full_picture!,
+        caption: p.message ?? null,
+        at: p.created_time ?? null,
+        likes: p.reactions?.summary?.total_count ?? null,
+        comments: p.comments?.summary?.total_count ?? null,
+      })),
+  };
+}
