@@ -24,7 +24,8 @@ export async function POST(request: Request) {
     if ("event" in body.data)
       return NextResponse.json({ ok: true, jobs: await jobsForEvent(body.data.event) });
     if ("sweep" in body.data) return NextResponse.json({ ok: true, ...(await sweep()) });
-    return NextResponse.json({ ok: true, jobs: [], summary: await daily() });
+    const { jobs, ...summary } = await daily();
+    return NextResponse.json({ ok: true, jobs, summary });
   } catch (err) {
     console.error("[internal/jobs]", err);
     return jsonError(500, "jobs_failed", (err as Error).message);

@@ -97,6 +97,17 @@ export function PostCard({
               Technician&apos;s own design
             </span>
           )}
+          {post.source === "calendar" && (
+            <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-900">
+              AI calendar post
+              {post.scheduled_for &&
+                ` · goes out ${new Date(post.scheduled_for).toLocaleDateString("en-US", {
+                  weekday: "short",
+                  month: "short",
+                  day: "numeric",
+                })}`}
+            </span>
+          )}
           <span aria-hidden>·</span>
           <span>{timeAgo(post.created_at)}</span>
           {post.status === "pending_approval" && post.source !== "own" && (

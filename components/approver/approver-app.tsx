@@ -37,6 +37,8 @@ export function ApproverApp(props: {
   switcher: SwitcherClient[];
   userEmail: string | null;
   initialTab: Tab;
+  /** The latest monthly content calendar (D90), if there is one. */
+  calendar?: { status: string; month: string } | null;
 }) {
   const { client } = props;
   const db = useMemo(() => createSupabaseBrowserClient(), []);
@@ -315,6 +317,27 @@ export function ApproverApp(props: {
         )}
 
         <NotificationCard slug={client.slug} kind="approver" />
+
+        {props.calendar &&
+          (props.calendar.status === "pending_approval" ? (
+            <Link
+              href={`/c/${client.slug}/calendar`}
+              className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950"
+            >
+              <span>
+                <span className="block font-bold">{props.calendar.month} content calendar is ready</span>
+                <span className="text-sm">Check the AI&apos;s planned posts and approve the calendar.</span>
+              </span>
+              <span className="shrink-0 font-semibold underline">Review</span>
+            </Link>
+          ) : (
+            <Link
+              href={`/c/${client.slug}/calendar`}
+              className="inline-block text-sm font-semibold text-neutral-700 underline"
+            >
+              Content calendar ({props.calendar.month})
+            </Link>
+          ))}
 
         <PlatformTiles tiles={tiles} clientId={client.id} />
 

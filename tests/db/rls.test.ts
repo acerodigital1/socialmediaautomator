@@ -27,6 +27,8 @@ const PUBLIC_TABLES = [
   "client_secrets",
   "tech_secrets",
   "app_settings",
+  "content_calendars",
+  "calendar_items",
   "members",
   "techs",
   "posts",

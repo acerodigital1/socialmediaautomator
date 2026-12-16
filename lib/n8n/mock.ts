@@ -307,6 +307,10 @@ export async function handleMockEvent(event: N8nEvent): Promise<void> {
       case "sync_platforms":
         await mockSyncPlatforms(event.client_id);
         break;
+      case "calendar":
+        // The mock can't research or draw: the calendar stays "generating" until it times out.
+        console.info("[n8n mock] calendar planning needs the real n8n flow", event.calendar_id);
+        break;
       case "retry": {
         const post = await loadPost(event.post_id);
         if (post?.status === "generating") await mockGenerate(post.id);

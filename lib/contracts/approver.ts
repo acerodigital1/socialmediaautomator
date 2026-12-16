@@ -85,3 +85,30 @@ export const HistoryEntry = z.discriminatedUnion("kind", [
   }),
 ]);
 export type HistoryEntry = z.infer<typeof HistoryEntry>;
+
+/** POST /api/calendars/:id/decision: approve the month's plan (with edits) or ask for a new one. */
+export const CalendarDecisionRequest = z
+  .object({
+    action: z.enum(["APPROVE", "REDO"]),
+    note: z.string().trim().max(1000).optional().nullable(),
+    items: z
+      .array(
+        z
+          .object({
+            id: z.uuid(),
+            topic: z.string().trim().min(2).max(160).optional(),
+            headline: z.string().trim().max(60).optional(),
+            image_brief: z.string().trim().max(800).optional(),
+            removed: z.boolean().optional(),
+          })
+          .strict(),
+      )
+      .max(40)
+      .optional(),
+  })
+  .strict()
+  .refine((v) => v.action !== "REDO" || !!v.note, {
+    message: "Tell the AI what to change.",
+    path: ["note"],
+  });
+export type CalendarDecisionRequest = z.infer<typeof CalendarDecisionRequest>;

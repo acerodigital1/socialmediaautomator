@@ -41,6 +41,7 @@ export const NotifyRequest = z
         days: z.number().int().min(0).max(3650).optional(),
         hours: z.number().int().min(0).max(8760).optional(),
         note: z.string().max(1000).optional(),
+        month: z.string().max(40).optional(),
       })
       .strict()
       .optional(),

@@ -13,3 +13,17 @@ export const GeneratedRequest = z
   .object({ copy: z.unknown().optional(), error: z.string().max(2000).nullable().optional() })
   .strict()
   .refine((v) => v.copy !== undefined || !!v.error, { message: "Send copy or error." });
+
+/** POST /api/internal/calendar/:id: the planner's answer (object or text), or an error. */
+export const CalendarResultRequest = z
+  .object({ result: z.unknown().optional(), error: z.string().max(2000).nullable().optional() })
+  .strict()
+  .refine((v) => v.result !== undefined || !!v.error, { message: "Send result or error." });
+
+/** POST /api/internal/post/:id/image: the picture for this version was uploaded (or failed). */
+export const ImageDoneRequest = z
+  .object({
+    attempt: z.coerce.number().int().min(1),
+    error: z.string().max(2000).nullable().optional(),
+  })
+  .strict();

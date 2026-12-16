@@ -40,7 +40,7 @@ export type ApproverPost = {
   fix_note: string | null;
   fix_requested_at: string | null;
   /** "own" = the technician's own design and caption, no AI or template (D88). */
-  source: "ai" | "own";
+  source: "ai" | "own" | "calendar";
 };
 
 export const POST_COLUMNS =

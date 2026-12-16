@@ -24,6 +24,8 @@ export type CopyContext = {
   instructions?: string | null;
   examples?: string[];
   approved?: string[];
+  /** A post from the monthly content calendar (D90): advice on a topic, with an AI-made picture. */
+  calendar?: { topic: string; kind: string; notes: string | null; headline: string | null } | null;
 };
 
 /**
@@ -44,10 +46,17 @@ export const LIMITS = { headline: 60, caption: 700, alt: 220, hashtags: 15 } as 
 export function buildCopyPrompt(c: CopyContext): { system: string; user: string } {
   const system = [
     `You write social media posts for ${c.clientName}, a local home-services business.`,
-    "You are shown a photo of a job their technician just finished. Write a post for Facebook and Instagram.",
+    c.calendar
+      ? "This post is from their monthly content calendar: useful advice for homeowners on the topic given, not a job report. You are shown the picture made for it (an illustration, not a photo of their work). Write a post for Facebook and Instagram."
+      : "You are shown a photo of a job their technician just finished. Write a post for Facebook and Instagram.",
     "",
     "Writing rules:",
     c.rules?.trim() || DEFAULT_CAPTION_RULES,
+    ...(c.calendar
+      ? [
+          "- Calendar posts: never say or suggest the picture shows a job the business did, and never invent customer stories.",
+        ]
+      : []),
     ...(c.instructions?.trim()
       ? [
           "",
@@ -73,7 +82,12 @@ export function buildCopyPrompt(c: CopyContext): { system: string; user: string 
     c.seoKeywords.length ? `SEO keywords: ${c.seoKeywords.join(", ")}` : null,
     c.baseHashtags.length ? `Always-used hashtags (added automatically): ${c.baseHashtags.join(" ")}` : null,
     "",
-    `Job: ${c.serviceLabel} in ${c.city}`,
+    c.calendar
+      ? `Post topic: ${c.calendar.topic} (${c.calendar.kind})`
+      : `Job: ${c.serviceLabel} in ${c.city}`,
+    c.calendar ? `City to mention: ${c.city}` : null,
+    c.calendar?.notes ? `Key points to make: ${c.calendar.notes}` : null,
+    c.calendar?.headline ? `Planned headline (use it or improve it): ${c.calendar.headline}` : null,
   ];
   const liked = (c.examples ?? []).map((e) => e.trim()).filter(Boolean);
   const approved = (c.approved ?? [])
@@ -83,7 +97,7 @@ export function buildCopyPrompt(c: CopyContext): { system: string; user: string 
   if (liked.length || approved.length) {
     lines.push(
       "",
-      "Style examples: match their tone, length and structure, but write new words for this job. Never copy them.",
+      "Style examples: match their tone, length and structure, but write new words for this post. Never copy them.",
     );
     for (const e of liked) lines.push(`- Example the business likes: ${e.replace(/\s+/g, " ")}`);
     for (const e of approved) lines.push(`- Recently approved: ${e.replace(/\s+/g, " ")}`);

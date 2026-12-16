@@ -39,7 +39,7 @@ export async function loadCopyTraining(
           .from("posts")
           .select("id, caption")
           .eq("client_id", client.id)
-          .eq("source", "ai")
+          .in("source", ["ai", "calendar"])
           .in("status", ["publishing", "posted"])
           .not("caption", "is", null)
           .order("decided_at", { ascending: false, nullsFirst: false })

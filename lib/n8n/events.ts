@@ -16,7 +16,15 @@ export const DecisionEvent = z.object({
 export const SyncPlatformsEvent = z.object({ event: z.literal("sync_platforms"), client_id: z.uuid() });
 export const RetryEvent = z.object({ event: z.literal("retry"), client_id: z.uuid(), post_id: z.uuid() });
 
+/** Plan (or re-plan) a monthly content calendar (D90). */
+export const CalendarEvent = z.object({
+  event: z.literal("calendar"),
+  client_id: z.uuid(),
+  calendar_id: z.uuid(),
+});
+
 export const N8nEvent = z.discriminatedUnion("event", [
+  CalendarEvent,
   PostQueuedEvent,
   DecisionEvent,
   SyncPlatformsEvent,

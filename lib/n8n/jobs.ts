@@ -1,5 +1,13 @@
 import "server-only";
 import { buildTiles, type PlatformRow } from "@/lib/approver/days";
+import {
+  calendarDaily,
+  calendarJob,
+  calendarPostJob,
+  calendarSweep,
+  type CalendarJob,
+  type ImageJob,
+} from "@/lib/calendar/jobs";
 import { getPageToken, lastFacebookPost, lastInstagramPost } from "@/lib/meta/graph";
 import { postToFacebook, postToInstagram } from "@/lib/meta/publish";
 import { PipelineError, renderPost } from "@/lib/pipeline/render-post";
@@ -43,7 +51,7 @@ export type GenerateJob = {
   prompt: string;
 };
 export type PublishJob = { type: "publish"; post_id: string; client_id: string };
-export type Job = GenerateJob | PublishJob;
+export type Job = GenerateJob | PublishJob | ImageJob | CalendarJob;
 
 type PostRow = {
   id: string;
@@ -63,7 +71,7 @@ type PostRow = {
   design_url: string | null;
   publish_started_at: string | null;
   scheduled_for: string | null;
-  source?: "ai" | "own";
+  source?: "ai" | "own" | "calendar";
 };
 type ClientRow = {
   id: string;
@@ -128,8 +136,10 @@ function copyContext(post: PostRow, client: ClientRow): CopyContext {
 }
 
 /** A generate job for a post in "generating" (null if it isn't, or its photo is gone). */
-export async function generateJob(postId: string): Promise<GenerateJob | null> {
+export async function generateJob(postId: string): Promise<GenerateJob | ImageJob | null> {
   const post = await loadPost(postId);
+  // Monthly calendar posts (D90): the AI makes the picture first, then the caption.
+  if (post?.source === "calendar") return calendarPostJob(post.id);
   // The technician's own design never goes to the AI (D88).
   if (!post || post.status !== "generating" || post.source === "own") return null;
   const client = await loadClient(post.client_id);
@@ -157,7 +167,7 @@ export async function generateJob(postId: string): Promise<GenerateJob | null> {
 async function claimJobs(clientId: string): Promise<Job[]> {
   const claimed = await rpc<{ id: string }[]>("claim_next_posts", { p_client: clientId });
   const jobs = await Promise.all((claimed ?? []).map((p) => generateJob(p.id)));
-  return jobs.filter((j): j is GenerateJob => j !== null);
+  return jobs.filter((j): j is GenerateJob | ImageJob => j !== null);
 }
 
 /** A publish job for an approved post nobody has started publishing yet (null otherwise). */
@@ -242,12 +252,25 @@ export async function jobsForEvent(event: N8nEvent): Promise<Job[]> {
     case "sync_platforms":
       await syncPlatforms(event.client_id);
       return [];
+    case "calendar": {
+      const j = await calendarJob(event.calendar_id);
+      return j ? [j] : [];
+    }
   }
 }
 
 /** §11.4 sweeper, for every active client. Returns the jobs and what it did. */
 export async function sweep(): Promise<{ jobs: Job[]; summary: Record<string, number> }> {
-  const summary = { clients: 0, auto_scrapped: 0, claimed: 0, regenerate: 0, republish: 0, reminded: 0 };
+  const summary = {
+    clients: 0,
+    auto_scrapped: 0,
+    claimed: 0,
+    regenerate: 0,
+    republish: 0,
+    reminded: 0,
+    calendar_posts: 0,
+    calendar_reminders: 0,
+  };
   const jobs: Job[] = [];
   const { data: clients } = await db().from("clients").select("id").eq("active", true);
   for (const { id } of clients ?? []) {
@@ -270,7 +293,7 @@ export async function sweep(): Promise<{ jobs: Job[]; summary: Record<string, nu
         .is("headline", null)
         .lt("gen_started_at", cutoff);
       for (const p of noCopy ?? []) {
-        if (jobs.some((j) => j.post_id === p.id)) continue;
+        if (jobs.some((j) => "post_id" in j && j.post_id === p.id)) continue;
         const j = await generateJob(p.id as string);
         if (j) {
           jobs.push(j);
@@ -294,6 +317,12 @@ export async function sweep(): Promise<{ jobs: Job[]; summary: Record<string, nu
       }
 
       summary.reminded += await sendReminders(id);
+
+      const cal = await calendarSweep(id);
+      for (const j of cal.jobs)
+        if (!jobs.some((x) => "post_id" in x && x.post_id === j.post_id)) jobs.push(j);
+      summary.calendar_posts += cal.created;
+      summary.calendar_reminders += cal.reminded;
     } catch (err) {
       console.error("[n8n sweep]", id, (err as Error).message);
     }
@@ -376,7 +405,7 @@ export async function syncPlatforms(clientId: string): Promise<void> {
 }
 
 /** Daily (about 7 am): sync every client's platforms, then nudge when a platform has gone quiet. */
-export async function daily(): Promise<{ synced: number; nudged: number }> {
+export async function daily(): Promise<{ synced: number; nudged: number; jobs: Job[] }> {
   let synced = 0;
   let nudged = 0;
   const { data: clients } = await db().from("clients").select(CLIENT_COLS).eq("active", true);
@@ -407,7 +436,12 @@ export async function daily(): Promise<{ synced: number; nudged: number }> {
       console.error("[n8n daily]", client.id, (err as Error).message);
     }
   }
-  return { synced, nudged };
+  // Monthly content calendar (D90): this month's plan, for clients that don't have one yet.
+  const jobs = await calendarDaily().catch((err) => {
+    console.error("[n8n daily] calendar", (err as Error).message);
+    return [] as Job[];
+  });
+  return { synced, nudged, jobs };
 }
 
 /** n8n reports the AI answer (or an error) for a generate job. */

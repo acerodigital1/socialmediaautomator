@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ApproverApp } from "@/components/approver/approver-app";
 import { loadApproverContext } from "@/lib/approver/load";
 import { fetchMemberNames, fetchPlatformRows, fetchPostLists } from "@/lib/approver/queries";
+import { monthLabel } from "@/lib/calendar/plan";
 import { clientName } from "@/lib/pwa/client-name";
 import { clientAppMetadata } from "@/lib/pwa/metadata";
 
@@ -16,10 +17,17 @@ export default async function ApproverHome({ params, searchParams }: PageProps<"
   const { tab } = await searchParams;
   const { user, client, supabase, switcher } = await loadApproverContext(slug);
 
-  const [lists, platforms, names] = await Promise.all([
+  const [lists, platforms, names, calendar] = await Promise.all([
     fetchPostLists(supabase, client.id),
     fetchPlatformRows(supabase, client.id),
     fetchMemberNames(supabase, client.id),
+    supabase
+      .from("content_calendars")
+      .select("status, month")
+      .eq("client_id", client.id)
+      .order("month", { ascending: false })
+      .limit(1)
+      .maybeSingle<{ status: string; month: string }>(),
   ]);
 
   return (
@@ -30,6 +38,9 @@ export default async function ApproverHome({ params, searchParams }: PageProps<"
       initialNames={names}
       switcher={switcher}
       userEmail={user.email}
+      calendar={
+        calendar.data ? { status: calendar.data.status, month: monthLabel(calendar.data.month) } : null
+      }
       initialTab={tab === "posted" || tab === "scrapped" ? tab : "pending"}
     />
   );

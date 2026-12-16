@@ -57,6 +57,7 @@ export function ClientEditor({ initial, setup }: { initial: Data; setup: boolean
             ["brand", "Brand"],
             ["services", "Services & cities"],
             ["copy", "Copy guidance"],
+            ["calendar", "Content calendar"],
             ["workflow", "Workflow"],
             ["platforms", "Platforms & Meta"],
             ["team", "Team"],
@@ -123,6 +124,7 @@ export function ClientEditor({ initial, setup }: { initial: Data; setup: boolean
         <BrandSection c={c} patch={patch} />
         <ServicesSection c={c} patch={patch} />
         <CopySection c={c} patch={patch} />
+        <CalendarSection data={data} patch={patch} reload={reload} />
         <WorkflowSection c={c} patch={patch} />
         <PlatformsSection data={data} patch={patch} reload={reload} />
         <TeamSection data={data} reload={reload} />
@@ -563,6 +565,200 @@ function formatHour(h: number): string {
   if (h === 0) return "12:00 AM (midnight)";
   if (h === 12) return "12:00 PM (noon)";
   return h < 12 ? `${h}:00 AM` : `${h - 12}:00 PM`;
+}
+
+const WEEKDAYS = [
+  [1, "Mon"],
+  [2, "Tue"],
+  [3, "Wed"],
+  [4, "Thu"],
+  [5, "Fri"],
+  [6, "Sat"],
+  [7, "Sun"],
+] as const;
+
+const CALENDAR_STATUS: Record<string, string> = {
+  generating: "being planned",
+  pending_approval: "waiting for approval",
+  approved: "approved",
+  failed: "failed",
+};
+
+function CalendarSection({
+  data,
+  patch,
+  reload,
+}: {
+  data: Data;
+  patch: SectionProps["patch"];
+  reload: () => Promise<void>;
+}) {
+  const c = data.client;
+  const [enabled, setEnabled] = useState(c.calendar_enabled);
+  const [days, setDays] = useState<number[]>(c.calendar_days);
+  const [hour, setHour] = useState(c.calendar_hour);
+  const [remind, setRemind] = useState(c.calendar_reminder_hours);
+  const [competitors, setCompetitors] = useState(c.competitors.join("\n"));
+  const a = useAction();
+  const gen = useAction();
+  const plan = (month: "this" | "next") =>
+    void gen.run(async () => {
+      const r = await api<{ month: string }>(`/api/admin/clients/${c.id}/calendar`, {
+        method: "POST",
+        body: JSON.stringify({ month }),
+      });
+      await reload();
+      return `Planning ${r.month}. The approvers get a notification when the plan is ready (a few minutes).`;
+    });
+  return (
+    <Section
+      id="calendar"
+      title="Content calendar (AI)"
+      description="On the 1st of each month the AI researches the business, its website and competitors and plans posts on the days below. Approvers approve the plan (reminded until they do); then the AI makes each picture and caption a few days before its date and sends it for approval. These posts don't count toward the daily limit."
+    >
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void a.run(() =>
+            patch({
+              calendar_enabled: enabled,
+              calendar_days: days,
+              calendar_hour: hour,
+              calendar_reminder_hours: remind,
+              competitors: competitors
+                .split(/\n|,/)
+                .map((x) => x.trim())
+                .filter(Boolean),
+            }).then(() => "Content calendar settings saved."),
+          );
+        }}
+      >
+        <Toggle
+          id="cal-on"
+          label="Make a content calendar every month"
+          hint="Uses OpenAI (web search and image generation): roughly $1–2 per client per month."
+          checked={enabled}
+          onChange={setEnabled}
+        />
+        <fieldset className="space-y-2">
+          <legend className="font-medium">Posting days</legend>
+          <div className="flex flex-wrap gap-2">
+            {WEEKDAYS.map(([n, label]) => {
+              const on = days.includes(n);
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => setDays((d) => (on ? d.filter((x) => x !== n) : [...d, n].sort()))}
+                  className={`min-h-10 rounded-lg border px-3 text-sm font-semibold ${on ? "border-neutral-900 bg-neutral-900 text-white" : "border-neutral-300 bg-white"}`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-neutral-500">
+            {days.length} post{days.length === 1 ? "" : "s"} a week.
+          </p>
+        </fieldset>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Posting time" htmlFor="cal-hour" hint={`In the client's time zone (${c.timezone}).`}>
+            <select
+              id="cal-hour"
+              className={inputClass}
+              value={hour}
+              onChange={(e) => setHour(Number(e.target.value))}
+            >
+              {Array.from({ length: 24 }, (_, h) => (
+                <option key={h} value={h}>
+                  {formatHour(h)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Remind approvers every" htmlFor="cal-remind" hint="Until the calendar is approved.">
+            <select
+              id="cal-remind"
+              className={inputClass}
+              value={remind}
+              onChange={(e) => setRemind(Number(e.target.value))}
+            >
+              {[2, 3, 4, 6, 8, 12, 24].map((h) => (
+                <option key={h} value={h}>
+                  {h} hours
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <Field
+          label="Competitors"
+          htmlFor="cal-comp"
+          hint="Their websites or Facebook pages, one per line (3 to 5 is plenty). The AI looks at what they post about."
+        >
+          <textarea
+            id="cal-comp"
+            rows={4}
+            className={`${inputClass} py-2`}
+            value={competitors}
+            onChange={(e) => setCompetitors(e.target.value)}
+            placeholder={"https://competitor-one.com\nhttps://www.facebook.com/competitortwo"}
+          />
+        </Field>
+        <SaveButton status={a.status} disabled={days.length === 0} />
+      </form>
+
+      <div className="space-y-2 border-t border-neutral-100 pt-4">
+        <p className="font-medium">Calendars</p>
+        {data.calendars.length === 0 ? (
+          <p className="text-sm text-neutral-600">None yet.</p>
+        ) : (
+          <ul className="space-y-1 text-sm">
+            {data.calendars.map((cal) => (
+              <li key={cal.id}>
+                <strong>{monthTitle(cal.month)}</strong>: {CALENDAR_STATUS[cal.status] ?? cal.status}
+                {cal.posts ? ` · ${cal.posts} posts` : ""}
+                {cal.status === "failed" && cal.error && <span className="text-red-700"> ({cal.error})</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={gen.status.kind === "busy"}
+            onClick={() => plan("this")}
+            className="min-h-10 rounded-lg border border-neutral-300 px-3 text-sm font-semibold disabled:opacity-50"
+          >
+            Plan this month now
+          </button>
+          <button
+            type="button"
+            disabled={gen.status.kind === "busy"}
+            onClick={() => plan("next")}
+            className="min-h-10 rounded-lg border border-neutral-300 px-3 text-sm font-semibold disabled:opacity-50"
+          >
+            Plan next month now
+          </button>
+          <Link href={`/c/${c.slug}/calendar`} className="text-sm font-semibold underline">
+            Open the approver&apos;s calendar
+          </Link>
+        </div>
+        <StatusText status={gen.status} />
+      </div>
+    </Section>
+  );
+}
+
+function monthTitle(month: string) {
+  const [y, m] = month.slice(0, 10).split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 15)).toLocaleString("en-US", {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 }
 
 function WorkflowSection({ c, patch }: SectionProps) {

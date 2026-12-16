@@ -65,6 +65,16 @@ export const ClientUpdate = z
     show_raw_photo: z.boolean(),
     max_posts_per_day: z.number().int().min(1).max(20).nullable(),
     publish_from_hour: z.number().int().min(0).max(23),
+    /** Monthly AI content calendar (D90). */
+    calendar_enabled: z.boolean(),
+    calendar_days: z
+      .array(z.number().int().min(1).max(7))
+      .min(1, "Pick at least one posting day.")
+      .max(7)
+      .transform((d) => [...new Set(d)].sort()),
+    calendar_hour: z.number().int().min(0).max(23),
+    calendar_reminder_hours: z.number().int().min(1).max(72),
+    competitors: z.array(trimmed(200).min(3)).max(10, "Up to 10 competitors."),
   })
   .partial()
   .strict()
@@ -78,6 +88,9 @@ const Pin = z.string().regex(/^\d{4,8}$/, { message: "The PIN must be 4 to 8 dig
 
 /** A technician's personal PIN (D87). */
 /** PUT /api/admin/settings: the master caption-writing rules (empty = back to the default). */
+/** POST /api/admin/clients/:id/calendar: plan this month or next month now. */
+export const CalendarGenerateRequest = z.object({ month: z.enum(["this", "next"]) }).strict();
+
 export const SettingsUpdate = z.object({ caption_rules: trimmed(8000) }).strict();
 
 export const PinRequest = z.object({ pin: Pin }).strict();

@@ -2,7 +2,7 @@ import "server-only";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
 const CLIENT_COLUMNS =
-  "id, slug, name, active, timezone, brand_primary, brand_secondary, phone_display, website, logo_path, brand_voice, caption_instructions, caption_examples, learn_from_approved, seo_keywords, base_hashtags, services, cities, post_to_fb, post_to_ig, gbp_enabled, max_pending, max_attempts, reminder_hours, auto_scrap_hours, amber_days, red_days, nudge_audience, show_raw_photo, max_posts_per_day, publish_from_hour, template_a, template_b, created_at";
+  "id, slug, name, active, timezone, brand_primary, brand_secondary, phone_display, website, logo_path, brand_voice, caption_instructions, caption_examples, learn_from_approved, seo_keywords, base_hashtags, services, cities, post_to_fb, post_to_ig, gbp_enabled, max_pending, max_attempts, reminder_hours, auto_scrap_hours, amber_days, red_days, nudge_audience, show_raw_photo, max_posts_per_day, publish_from_hour, calendar_enabled, calendar_days, calendar_hour, calendar_reminder_hours, competitors, template_a, template_b, created_at";
 
 export type AdminClientSettings = {
   id: string;
@@ -37,6 +37,12 @@ export type AdminClientSettings = {
   /** Daily post limit (null = no limit) and the local hour held posts go out. */
   max_posts_per_day: number | null;
   publish_from_hour: number;
+  /** Monthly AI content calendar (D90). */
+  calendar_enabled: boolean;
+  calendar_days: number[];
+  calendar_hour: number;
+  calendar_reminder_hours: number;
+  competitors: string[];
   created_at: string;
   has_template_a: boolean;
   has_template_b: boolean;
@@ -71,6 +77,8 @@ export type AdminClientData = {
     created_at: string;
   }[];
   checklist: { key: string; label: string; done: boolean }[];
+  /** The latest content calendars (D90), newest first. */
+  calendars: { id: string; month: string; status: string; error: string | null; posts: number }[];
 };
 
 /**
@@ -79,7 +87,7 @@ export type AdminClientData = {
  */
 export async function loadClientAdmin(id: string): Promise<AdminClientData | null> {
   const db = createSupabaseServiceClient();
-  const [client, secrets, techs, members] = await Promise.all([
+  const [client, secrets, techs, members, calendars] = await Promise.all([
     db.from("clients").select(CLIENT_COLUMNS).eq("id", id).maybeSingle(),
     db
       .from("client_secrets")
@@ -92,6 +100,12 @@ export async function loadClientAdmin(id: string): Promise<AdminClientData | nul
       .select("id, user_id, role, display_name, email, notify_email_fallback, created_at")
       .eq("client_id", id)
       .order("created_at"),
+    db
+      .from("content_calendars")
+      .select("id, month, status, error, calendar_items(count)")
+      .eq("client_id", id)
+      .order("month", { ascending: false })
+      .limit(3),
   ]);
   if (!client.data) return null;
   const { template_a, template_b, ...rest } = client.data as Record<string, unknown>;
@@ -150,5 +164,12 @@ export async function loadClientAdmin(id: string): Promise<AdminClientData | nul
     techs: techRows,
     members: memberRows,
     checklist,
+    calendars: (calendars.data ?? []).map((c) => ({
+      id: c.id as string,
+      month: c.month as string,
+      status: c.status as string,
+      error: (c.error as string | null) ?? null,
+      posts: ((c.calendar_items as { count: number }[] | null)?.[0]?.count as number) ?? 0,
+    })),
   };
 }
