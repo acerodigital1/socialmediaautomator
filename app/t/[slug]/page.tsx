@@ -38,7 +38,7 @@ export async function generateViewport({ params }: PageProps<"/t/[slug]">): Prom
   return { themeColor: client?.brand_primary ?? "#111111", width: "device-width", initialScale: 1 };
 }
 
-/** Technician view (§8.1): login with name + team PIN, then upload job photos. */
+/** Technician view (§8.1): login with name + their own PIN, then upload job photos. */
 export default async function TechPage({ params }: PageProps<"/t/[slug]">) {
   const { slug } = await params;
   const client = await loadClient(slug);

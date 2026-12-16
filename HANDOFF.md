@@ -402,7 +402,7 @@ The values are in the Vercel project settings and the app's local `.env.local`; 
 
 - **Create a test post:**
   - From the admin: Admin → Tools → *Create a test post*.
-  - As a tech: log in at `/t/atp` ("Test Tech", the team PIN) and upload a photo.
+  - As a tech: log in at `/t/atp` ("Test Tech", their own PIN) and upload a photo.
   - From a script: `npx tsx scripts/seed-test-posts.ts --client atp --pending 1`, which uses the same RPCs. `--clean` removes all test posts.
 - **Mock mode** (`N8N_MOCK=true`): the app plays n8n in-process. Admin → Clients → **Simulate n8n** runs the sweeper and the other steps on demand and shows the event log.
 - **Switching mock mode off:**

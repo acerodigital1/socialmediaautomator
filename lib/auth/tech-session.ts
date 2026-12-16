@@ -6,7 +6,7 @@ import { pinVersion } from "@/lib/auth/pin";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
 /**
- * Technician sessions (§7). Techs don't use Supabase Auth: after name + team PIN they get a
+ * Technician sessions (§7). Techs don't use Supabase Auth: after name + their own PIN they get a
  * signed httpOnly cookie (jose HS256, 90 days) holding tech_id, client_id and a PIN fingerprint.
  * Every request re-checks that the tech and client are still active and the PIN unchanged.
  */
@@ -89,11 +89,11 @@ export async function getTechSession(expectedSlug?: string): Promise<TechSession
   const [tech, client, secrets] = await Promise.all([
     db.from("techs").select("id, name, active, client_id").eq("id", claims.tid).maybeSingle(),
     db.from("clients").select("id, slug, name, active, services, cities").eq("id", claims.cid).maybeSingle(),
-    db.from("client_secrets").select("tech_pin_hash").eq("client_id", claims.cid).maybeSingle(),
+    db.from("tech_secrets").select("pin_hash").eq("tech_id", claims.tid).maybeSingle(),
   ]);
   if (!tech.data?.active || tech.data.client_id !== claims.cid) return null;
   if (!client.data?.active || client.data.slug !== claims.slug) return null;
-  const hash = secrets.data?.tech_pin_hash as string | null | undefined;
+  const hash = secrets.data?.pin_hash as string | null | undefined;
   if (!hash || pinVersion(hash) !== claims.pv) return null;
 
   return {

@@ -29,7 +29,7 @@ export function TechLogin({
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!techId) return setError("Pick your name first.");
-    if (!/^\d{4,8}$/.test(pin)) return setError("Enter your team PIN (4 to 8 digits).");
+    if (!/^\d{4,8}$/.test(pin)) return setError("Enter your PIN (4 to 8 digits).");
     setBusy(true);
     setError(null);
     try {
@@ -69,7 +69,7 @@ export function TechLogin({
       <form onSubmit={submit} className="space-y-6" noValidate>
         <div>
           <h1 className="text-2xl font-bold">Log in</h1>
-          <p className="text-neutral-600">Pick your name, then enter the team PIN.</p>
+          <p className="text-neutral-600">Pick your name, then enter your PIN.</p>
         </div>
 
         <fieldset className="space-y-2">
@@ -98,7 +98,7 @@ export function TechLogin({
 
         <div className="space-y-1.5">
           <label htmlFor="pin" className="block text-sm font-semibold text-neutral-800">
-            Team PIN
+            Your PIN
           </label>
           <input
             id="pin"

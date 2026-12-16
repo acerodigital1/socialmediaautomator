@@ -6,6 +6,7 @@ import {
   MemberInvite,
   MetaConnect,
   PinRequest,
+  TechCreate,
   PostAction,
 } from "@/lib/contracts/admin-clients";
 
@@ -95,6 +96,9 @@ describe("admin contracts", () => {
     expect(PinRequest.safeParse({ pin: "1234" }).success).toBe(true);
     expect(PinRequest.safeParse({ pin: "12a4" }).success).toBe(false);
     expect(PinRequest.safeParse({ pin: "123" }).success).toBe(false);
+    expect(TechCreate.safeParse({ name: "Jose", pin: "4321" }).success).toBe(true);
+    expect(TechCreate.safeParse({ name: "Jose" }).success).toBe(false);
+    expect(TechCreate.safeParse({ name: "Jose", pin: "12" }).success).toBe(false);
     const inv = MemberInvite.parse({ email: " Pat@Example.COM ", display_name: "Pat" });
     expect(inv).toEqual({ email: "pat@example.com", display_name: "Pat", role: "approver" });
     expect(MemberInvite.safeParse({ email: "nope", display_name: "Pat" }).success).toBe(false);

@@ -125,7 +125,7 @@ Meta tokens are **not** n8n credentials: each client's token is read from `clien
 
 ## 5. The real team
 
-- **Technicians:** Admin → client → Team → add each technician by name. Share the link `https://socialmediaautomator.vercel.app/t/atp` and the team PIN. On the phone, open the link and **Add to Home Screen**.
+- **Technicians:** Admin → client → Team → add each technician with their name and their own PIN. Share the link `https://socialmediaautomator.vercel.app/t/atp` and that person's PIN. On the phone, open the link and **Add to Home Screen**.
 - **Approvers** (the business owner or manager): Team → **Invite** by email. They get a login link, open `/c/atp`, add it to the home screen and tap **Turn on notifications**. On iPhone, notifications only work from the home-screen app (iOS 16.4+).
 - Turn "email me if notifications fail" on for approvers who won't install the app.
 - Keep "Test Tech" for test posts, or switch it off in Team.

@@ -16,7 +16,7 @@ export const TechLoginRequest = z
   .object({
     slug: z.string().regex(/^[a-z0-9][a-z0-9-]{0,39}$/),
     tech_id: z.uuid(),
-    pin: z.string().regex(/^\d{4,8}$/, { message: "Enter your team PIN (4 to 8 digits)." }),
+    pin: z.string().regex(/^\d{4,8}$/, { message: "Enter your PIN (4 to 8 digits)." }),
   })
   .strict();
 export const TechLoginResponse = z.object({

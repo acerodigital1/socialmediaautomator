@@ -96,7 +96,7 @@ export async function loginAsAdmin(page: Page, next = `/c/${SLUG}`): Promise<voi
 export async function loginAsTech(page: Page): Promise<void> {
   await page.goto(`/t/${SLUG}`);
   await page.getByRole("radio", { name: TEST_TECH }).check();
-  await page.getByLabel("Team PIN").fill(process.env.TECH_PIN ?? "");
+  await page.getByLabel("Your PIN").fill(process.env.TECH_PIN ?? "");
   await page.getByRole("button", { name: "Log in" }).click();
   await expect(page.getByRole("heading", { name: "1. Photos" })).toBeVisible();
 }

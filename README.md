@@ -22,7 +22,7 @@ Stack: Next.js 16 (App Router, TypeScript strict), Tailwind 4, Supabase (Postgre
 | `npm run test:e2e` | Playwright smoke tests (mock mode) at 375×812 and 1440×900; starts the dev server if needed |
 | `npx tsx scripts/import-canva-template.ts --client atp --layout A --svg <file> --reference <png> [--upload]` | Turn a Canva SVG export into a template (marks the photo slot); `--upload` stores it in Supabase |
 | `npx tsx scripts/compare-render.ts --client atp --layout A` | §9.6 overlay comparison against the Canva PNG (writes `docs/render-comparison/`) |
-| `npx tsx scripts/set-tech-pin.ts --client atp [--add-tech "Name"]` | Set or reset the team PIN (from `TECH_PIN` in `.env.local`) and add technicians |
+| `npx tsx scripts/set-tech-pin.ts --client atp --tech "Name"` | Set or reset one technician's own PIN (from `TECH_PIN` in `.env.local`), adding them if new |
 | `npx tsx scripts/set-client-brand.ts --client atp --logo <png> --primary "#hex" ...` | Set a client's logo, brand colours, phone and website |
 | `npx tsx scripts/seed-test-posts.ts --client atp --pending 3 --posted 2 --scrapped 1 --platforms` | Test posts with real designs for trying the approver screens (`--clean` removes them) |
 
@@ -117,7 +117,7 @@ docs/DECISIONS.md
 All in the admin, no code or deploy:
 
 1. Admin → **+ New client**: business name, web address (the `slug` in its links; can't be changed later) and time zone.
-2. On the client page, work through the **Setup checklist**: logo, services and cities, team PIN and technicians, approvers (invited by email), and Facebook/Instagram (Page ID plus a system-user token, checked with Facebook before it's saved).
+2. On the client page, work through the **Setup checklist**: logo, services and cities, technicians (each with their own PIN), approvers (invited by email), and Facebook/Instagram (Page ID plus a system-user token, checked with Facebook before it's saved).
 3. **Templates**: import the client's Canva SVG export for layouts A and B, check the preview, and save.
 4. Admin → **Tools** → *Create a test post* to check the whole flow. Then share `/t/<slug>` with the technicians.
 

@@ -50,8 +50,14 @@ export type AdminClientData = {
     verified_at: string | null;
     token_hint: string | null;
   };
-  pin_set: boolean;
-  techs: { id: string; name: string; active: boolean; created_at: string }[];
+  /** pin: "personal" = own PIN, "team" = still the old shared team PIN, "none" = can't log in yet. */
+  techs: {
+    id: string;
+    name: string;
+    active: boolean;
+    created_at: string;
+    pin: "personal" | "team" | "none";
+  }[];
   members: {
     id: string;
     user_id: string;
@@ -74,9 +80,7 @@ export async function loadClientAdmin(id: string): Promise<AdminClientData | nul
     db.from("clients").select(CLIENT_COLUMNS).eq("id", id).maybeSingle(),
     db
       .from("client_secrets")
-      .select(
-        "fb_page_id, ig_user_id, meta_page_token, meta_verified_at, meta_page_name, ig_username, tech_pin_hash",
-      )
+      .select("fb_page_id, ig_user_id, meta_page_token, meta_verified_at, meta_page_name, ig_username")
       .eq("client_id", id)
       .maybeSingle(),
     db.from("techs").select("id, name, active, created_at").eq("client_id", id).order("name"),
@@ -105,7 +109,22 @@ export async function loadClientAdmin(id: string): Promise<AdminClientData | nul
     verified_at: s.meta_verified_at ?? null,
     token_hint: token ? `••••${token.slice(-4)}` : null,
   };
-  const techRows = (techs.data ?? []) as AdminClientData["techs"];
+  const techBase = (techs.data ?? []) as Omit<AdminClientData["techs"][number], "pin">[];
+  const { data: pins } = techBase.length
+    ? await db
+        .from("tech_secrets")
+        .select("tech_id, from_team_pin")
+        .in(
+          "tech_id",
+          techBase.map((t) => t.id),
+        )
+    : { data: [] };
+  const pinOf = new Map((pins ?? []).map((p) => [p.tech_id as string, p.from_team_pin as boolean]));
+  const techRows: AdminClientData["techs"] = techBase.map((t) => ({
+    ...t,
+    pin: !pinOf.has(t.id) ? "none" : pinOf.get(t.id) ? "team" : "personal",
+  }));
+  const activeTechs = techRows.filter((t) => t.active);
   const memberRows = (members.data ?? []) as AdminClientData["members"];
   const checklist = [
     { key: "logo", label: "Logo uploaded", done: Boolean(settings.logo_path) },
@@ -113,15 +132,18 @@ export async function loadClientAdmin(id: string): Promise<AdminClientData | nul
     { key: "cities", label: "At least one city", done: (settings.cities ?? []).length > 0 },
     { key: "template_a", label: "Layout A template", done: settings.has_template_a },
     { key: "template_b", label: "Layout B template (used after a rejection)", done: settings.has_template_b },
-    { key: "pin", label: "Team PIN set", done: Boolean(s.tech_pin_hash) },
-    { key: "techs", label: "At least one technician", done: techRows.some((t) => t.active) },
+    { key: "techs", label: "At least one technician", done: activeTechs.length > 0 },
+    {
+      key: "pin",
+      label: "Every technician has their own PIN",
+      done: activeTechs.length > 0 && activeTechs.every((t) => t.pin === "personal"),
+    },
     { key: "approvers", label: "At least one approver", done: memberRows.length > 0 },
     { key: "meta", label: "Facebook/Instagram connected (needed to publish)", done: meta.connected },
   ];
   return {
     client: settings,
     meta,
-    pin_set: Boolean(s.tech_pin_hash),
     techs: techRows,
     members: memberRows,
     checklist,

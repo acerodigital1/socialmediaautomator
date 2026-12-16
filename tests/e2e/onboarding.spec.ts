@@ -82,11 +82,9 @@ test("onboard a new client through the admin UI, then a tech posts", async ({ pa
   await page.locator("#services").getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Services and cities saved.")).toBeVisible();
 
-  // 4. Team: PIN and a technician.
-  await page.getByLabel("Set team PIN", { exact: true }).fill(PIN);
-  await page.getByRole("button", { name: "Set PIN" }).click();
-  await expect(page.getByText("PIN set.")).toBeVisible();
+  // 4. Team: a technician with their own PIN.
   await page.getByLabel("New technician name", { exact: true }).fill(TECH);
+  await page.getByLabel("New technician PIN", { exact: true }).fill(PIN);
   await page.locator("#team").getByRole("button", { name: "Add" }).click();
   await expect(page.getByText("Technician added.")).toBeVisible();
 
@@ -122,7 +120,7 @@ test("onboard a new client through the admin UI, then a tech posts", async ({ pa
   const techPage = await (await browser.newContext()).newPage();
   await techPage.goto(`/t/${SLUG}`);
   await techPage.getByRole("radio", { name: TECH }).check();
-  await techPage.getByLabel("Team PIN").fill(PIN);
+  await techPage.getByLabel("Your PIN").fill(PIN);
   await techPage.getByRole("button", { name: "Log in" }).click();
   await techPage.setInputFiles('input[aria-label="Upload photos"]', PHOTO_A);
   await techPage.getByRole("radio", { name: "Drain Cleaning" }).click();

@@ -25,6 +25,7 @@ let postB: string;
 const PUBLIC_TABLES = [
   "clients",
   "client_secrets",
+  "tech_secrets",
   "members",
   "techs",
   "posts",
@@ -48,7 +49,7 @@ beforeAll(async () => {
   postA = (await createPost(db, clientA)).id;
   postB = (await createPost(db, clientB)).id;
   await db.query(
-    "insert into public.client_secrets (client_id, meta_page_token, tech_pin_hash) values ($1, 'SECRET', 'HASH')",
+    "insert into public.client_secrets (client_id, meta_page_token) values ($1, 'SECRET')",
     [clientA.id],
   );
   await db.query(
@@ -76,9 +77,9 @@ describe("schema hygiene", () => {
     for (const row of r.rows) expect(row.relrowsecurity, row.relname).toBe(true);
   });
 
-  test("client_secrets and rate_limits have no policies", async () => {
+  test("client_secrets, tech_secrets and rate_limits have no policies", async () => {
     const r = await db.query<{ tablename: string }>(
-      "select tablename from pg_policies where schemaname = 'public' and tablename in ('client_secrets', 'rate_limits')",
+      "select tablename from pg_policies where schemaname = 'public' and tablename in ('client_secrets', 'tech_secrets', 'rate_limits')",
     );
     expect(r.rows).toEqual([]);
   });
@@ -161,6 +162,14 @@ describe("secrets and write protection", () => {
     await expect(
       ids(user(platformAdmin), "select client_id as id from public.client_secrets"),
     ).rejects.toThrow(/permission denied/);
+  });
+
+  test("authenticated users and admins cannot read tech_secrets", async () => {
+    for (const who of [approverA, platformAdmin]) {
+      await expect(ids(user(who), "select tech_id as id from public.tech_secrets")).rejects.toThrow(
+        /permission denied/,
+      );
+    }
   });
 
   test("service role can read client_secrets", async () => {

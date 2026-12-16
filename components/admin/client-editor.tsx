@@ -745,10 +745,9 @@ function PlatformsSection({
 function TeamSection({ data, reload }: { data: Data; reload: () => Promise<void> }) {
   const c = data.client;
   const router = useRouter();
-  const [pin, setPin] = useState("");
   const [techName, setTechName] = useState("");
+  const [techPin, setTechPin] = useState("");
   const [invite, setInvite] = useState({ display_name: "", email: "", role: "approver" });
-  const pinA = useAction();
   const techA = useAction();
   const inviteA = useAction();
   const rowA = useAction();
@@ -756,91 +755,50 @@ function TeamSection({ data, reload }: { data: Data; reload: () => Promise<void>
     <Section
       id="team"
       title="Team"
-      description="Technicians log in with their name and the team PIN. Approvers log in by email."
+      description="Each technician logs in with their name and their own PIN, and only sees this client. Approvers log in by email."
     >
-      <form
-        className="space-y-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void pinA.run(async () => {
-            await api(`/api/admin/clients/${c.id}/pin`, { method: "POST", body: JSON.stringify({ pin }) });
-            setPin("");
-            await reload();
-            return data.pin_set ? "PIN changed. Technicians must log in again." : "PIN set.";
-          });
-        }}
-      >
-        <Field
-          label={data.pin_set ? "Change team PIN" : "Set team PIN"}
-          htmlFor="tm-pin"
-          hint="4–8 digits. Changing it logs every technician out."
-        >
-          <div className="flex gap-2">
-            <input
-              id="tm-pin"
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={8}
-              className={`${inputClass} max-w-48`}
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
-            />
-            <SaveButton status={pinA.status} disabled={pin.length < 4}>
-              {data.pin_set ? "Change PIN" : "Set PIN"}
-            </SaveButton>
-          </div>
-        </Field>
-      </form>
-
       <div className="space-y-2">
         <h3 className="font-semibold">Technicians</h3>
         {data.techs.length === 0 && <p className="text-sm text-neutral-500">No technicians yet.</p>}
         <ul className="divide-y divide-neutral-100 rounded-lg border border-neutral-200">
           {data.techs.map((t) => (
-            <li key={t.id} className="flex items-center justify-between gap-3 px-3 py-2">
-              <span className={t.active ? "" : "text-neutral-400 line-through"}>{t.name}</span>
-              <button
-                type="button"
-                onClick={() =>
-                  void rowA.run(async () => {
-                    await api(`/api/admin/techs/${t.id}`, {
-                      method: "PATCH",
-                      body: JSON.stringify({ active: !t.active }),
-                    });
-                    await reload();
-                    return t.active ? `${t.name} deactivated.` : `${t.name} reactivated.`;
-                  })
-                }
-                className="min-h-10 text-sm font-semibold underline"
-              >
-                {t.active ? "Deactivate" : "Reactivate"}
-              </button>
-            </li>
+            <TechRow key={t.id} tech={t} reload={reload} />
           ))}
         </ul>
         <form
-          className="flex gap-2"
+          className="flex flex-wrap items-start gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             void techA.run(async () => {
               await api(`/api/admin/clients/${c.id}/techs`, {
                 method: "POST",
-                body: JSON.stringify({ name: techName }),
+                body: JSON.stringify({ name: techName, pin: techPin }),
               });
               setTechName("");
+              setTechPin("");
               await reload();
-              return "Technician added.";
+              return "Technician added. Give them their PIN.";
             });
           }}
         >
           <input
             aria-label="New technician name"
-            className={inputClass}
+            className={`${inputClass} max-w-64`}
             value={techName}
             onChange={(e) => setTechName(e.target.value)}
             placeholder="Jose Ramirez"
           />
-          <SaveButton status={techA.status} disabled={!techName.trim()}>
+          <input
+            aria-label="New technician PIN"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={8}
+            className={`${inputClass} max-w-36`}
+            value={techPin}
+            onChange={(e) => setTechPin(e.target.value.replace(/\D/g, ""))}
+            placeholder="PIN (4–8 digits)"
+          />
+          <SaveButton status={techA.status} disabled={!techName.trim() || techPin.length < 4}>
             Add
           </SaveButton>
         </form>
@@ -944,5 +902,90 @@ function TeamSection({ data, reload }: { data: Data; reload: () => Promise<void>
         </form>
       </div>
     </Section>
+  );
+}
+
+const PIN_LABEL = {
+  personal: { text: "Own PIN", cls: "bg-green-50 text-green-800" },
+  team: { text: "Old team PIN: set their own", cls: "bg-amber-50 text-amber-900" },
+  none: { text: "No PIN: can't log in", cls: "bg-red-50 text-red-800" },
+} as const;
+
+/** One technician: PIN status, set/change their PIN, (de)activate (D87). */
+function TechRow({ tech: t, reload }: { tech: Data["techs"][number]; reload: () => Promise<void> }) {
+  const [editing, setEditing] = useState(false);
+  const [pin, setPin] = useState("");
+  const pinA = useAction();
+  const rowA = useAction();
+  const label = PIN_LABEL[t.pin];
+  return (
+    <li className="space-y-2 px-3 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <span className="flex flex-wrap items-center gap-2">
+          <span className={t.active ? "" : "text-neutral-400 line-through"}>{t.name}</span>
+          {t.active && (
+            <span className={`rounded px-1.5 text-xs font-medium ${label.cls}`}>{label.text}</span>
+          )}
+        </span>
+        <span className="flex items-center gap-4">
+          {t.active && (
+            <button
+              type="button"
+              onClick={() => setEditing((v) => !v)}
+              className="min-h-10 text-sm font-semibold underline"
+            >
+              {t.pin === "personal" ? "Change PIN" : "Set PIN"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() =>
+              void rowA.run(async () => {
+                await api(`/api/admin/techs/${t.id}`, {
+                  method: "PATCH",
+                  body: JSON.stringify({ active: !t.active }),
+                });
+                await reload();
+                return t.active ? `${t.name} deactivated.` : `${t.name} reactivated.`;
+              })
+            }
+            className="min-h-10 text-sm font-semibold underline"
+          >
+            {t.active ? "Deactivate" : "Reactivate"}
+          </button>
+        </span>
+      </div>
+      <StatusText status={rowA.status} />
+      {editing && (
+        <form
+          className="flex flex-wrap items-start gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void pinA.run(async () => {
+              await api(`/api/admin/techs/${t.id}/pin`, { method: "POST", body: JSON.stringify({ pin }) });
+              setPin("");
+              setEditing(false);
+              await reload();
+              return `PIN saved. Give ${t.name} the new PIN; they'll need to log in again.`;
+            });
+          }}
+        >
+          <input
+            aria-label={`New PIN for ${t.name}`}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={8}
+            className={`${inputClass} max-w-36`}
+            value={pin}
+            onChange={(e) => setPin(e.target.value.replace(/\D/g, ""))}
+            placeholder="4–8 digits"
+          />
+          <SaveButton status={pinA.status} disabled={pin.length < 4}>
+            Save PIN
+          </SaveButton>
+        </form>
+      )}
+      {!editing && <StatusText status={pinA.status} />}
+    </li>
   );
 }

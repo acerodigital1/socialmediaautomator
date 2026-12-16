@@ -70,11 +70,14 @@ export const ClientUpdate = z
   });
 export type ClientUpdate = z.infer<typeof ClientUpdate>;
 
-export const PinRequest = z
-  .object({ pin: z.string().regex(/^\d{4,8}$/, { message: "The PIN must be 4 to 8 digits." }) })
-  .strict();
+const Pin = z.string().regex(/^\d{4,8}$/, { message: "The PIN must be 4 to 8 digits." });
 
-export const TechCreate = z.object({ name: trimmed(80).min(1, "Enter the technician's name.") }).strict();
+/** A technician's personal PIN (D87). */
+export const PinRequest = z.object({ pin: Pin }).strict();
+
+export const TechCreate = z
+  .object({ name: trimmed(80).min(1, "Enter the technician's name."), pin: Pin })
+  .strict();
 export const TechUpdate = z
   .object({ name: trimmed(80).min(1), active: z.boolean() })
   .partial()
