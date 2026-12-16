@@ -7,7 +7,7 @@ import { clientAppMetadata } from "@/lib/pwa/metadata";
 
 export async function generateMetadata({ params }: PageProps<"/c/[slug]">): Promise<Metadata> {
   const { slug } = await params;
-  return clientAppMetadata(slug, await clientName(slug), "approver");
+  return { title: await clientName(slug), ...clientAppMetadata(slug, "approver") };
 }
 
 /** Approver home (§8.2): tiles, Pending / Posted / Scrapped, phone feed and desktop two-pane. */

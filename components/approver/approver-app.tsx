@@ -286,7 +286,7 @@ export function ApproverApp(props: {
   }, [pendingCount]);
 
   useDocumentTitle(
-    pendingCount ? `(${pendingCount}) Pending · ${client.name}` : `${client.name} · Acero Posts`,
+    pendingCount ? `(${pendingCount}) Pending · ${client.name}` : `${client.name} · ACERO Posting Tool`,
   );
 
   return (

@@ -30,7 +30,7 @@ async function loadClient(slug: string): Promise<ClientRow | null> {
 export async function generateMetadata({ params }: PageProps<"/t/[slug]">): Promise<Metadata> {
   const client = await loadClient((await params).slug);
   if (!client) return { title: "Upload", robots: { index: false } };
-  return { title: `Upload · ${client.name}`, ...clientAppMetadata(client.slug, client.name, "tech") };
+  return { title: `Upload · ${client.name}`, ...clientAppMetadata(client.slug, "tech") };
 }
 
 export async function generateViewport({ params }: PageProps<"/t/[slug]">): Promise<Viewport> {

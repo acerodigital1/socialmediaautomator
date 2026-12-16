@@ -1,17 +1,17 @@
 import type { MetadataRoute } from "next";
 
-/** Generic manifest ("Acero Posts") for pages outside a client's area, e.g. login and admin. */
+/** Generic manifest ("ACERO Posting Tool") for pages outside a client's area, e.g. login and admin. */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Acero Posts",
-    short_name: "Acero Posts",
+    name: "ACERO Posting Tool",
+    short_name: "ACERO Posting Tool",
     description: "Turn finished-job photos into approved, branded social posts.",
     start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    theme_color: "#111111",
+    theme_color: "#011189",
     background_color: "#ffffff",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },

@@ -7,10 +7,10 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Acero Posts",
+  title: "ACERO Posting Tool",
   description: "Turn finished-job photos into approved, branded social posts.",
-  applicationName: "Acero Posts",
-  appleWebApp: { capable: true, title: "Acero Posts", statusBarStyle: "default" },
+  applicationName: "ACERO Posting Tool",
+  appleWebApp: { capable: true, title: "ACERO Posting Tool", statusBarStyle: "default" },
   icons: {
     icon: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: "/icons/apple-touch-icon.png",
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#111111",
+  themeColor: "#011189",
   viewportFit: "cover",
 };
 

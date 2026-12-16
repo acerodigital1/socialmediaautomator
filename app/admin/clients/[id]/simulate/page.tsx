@@ -6,7 +6,7 @@ import { SimulatePanel } from "@/components/admin/simulate-panel";
 import { env } from "@/lib/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Simulate n8n · Acero Posts admin" };
+export const metadata: Metadata = { title: "Simulate n8n · ACERO Posting Tool admin" };
 
 export default async function SimulatePage({ params }: PageProps<"/admin/clients/[id]/simulate">) {
   const { id } = await params;

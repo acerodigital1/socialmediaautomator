@@ -1,9 +1,9 @@
-/* Acero Posts service worker (§10). Hand-written, no framework.
+/* ACERO Posting Tool service worker (§10). Hand-written, no framework.
  * - App shell: network-first for pages (offline fallback), cache-first for hashed build assets.
  * - Never caches /api or /auth.
  * - Push: shows the notification; click focuses an open tab or opens the deep link.
  */
-const VERSION = "v2";
+const VERSION = "v3";
 // In development the build serves changing files under the same URLs, so never cache them there.
 const DEV = ["localhost", "127.0.0.1", "[::1]"].includes(self.location.hostname);
 const SHELL_CACHE = `acero-shell-${VERSION}`;
@@ -60,9 +60,9 @@ self.addEventListener("push", (event) => {
   try {
     data = event.data ? event.data.json() : {};
   } catch {
-    data = { title: "Acero Posts", body: event.data ? event.data.text() : "" };
+    data = { title: "ACERO Posting Tool", body: event.data ? event.data.text() : "" };
   }
-  const title = data.title || "Acero Posts";
+  const title = data.title || "ACERO Posting Tool";
   const options = {
     body: data.body || "",
     icon: data.icon || "/icons/icon-192.png",

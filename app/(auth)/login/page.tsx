@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { safeNext } from "@/lib/auth/safe-next";
 import { LoginForm } from "./login-form";
 
-export const metadata: Metadata = { title: "Log in · Acero Posts" };
+export const metadata: Metadata = { title: "Log in · ACERO Posting Tool" };
 
 const ERRORS: Record<string, string> = {
   link_invalid: "That login link has expired or was already used. Request a new one below.",
@@ -21,7 +22,8 @@ export default async function LoginPage({
     <main className="flex min-h-dvh items-center justify-center bg-neutral-50 px-4 py-10">
       <div className="w-full max-w-sm space-y-6 rounded-2xl border border-neutral-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="space-y-1">
-          <p className="text-sm font-semibold uppercase tracking-wide text-neutral-500">Acero Posts</p>
+          <Image src="/brand/acero-logo.png" alt="Acero Digital" width={600} height={169} priority className="h-12 w-auto" />
+          <p className="pt-2 text-sm font-semibold uppercase tracking-wide text-neutral-500">ACERO Posting Tool</p>
           <h1 className="text-2xl font-bold text-neutral-900">Log in</h1>
           <p className="text-neutral-600">We&apos;ll email you a one-time link. No password needed.</p>
         </div>

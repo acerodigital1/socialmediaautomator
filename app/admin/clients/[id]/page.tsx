@@ -5,7 +5,7 @@ import { z } from "zod";
 import { ClientEditor } from "@/components/admin/client-editor";
 import { loadClientAdmin } from "@/lib/admin/client-admin";
 
-export const metadata: Metadata = { title: "Client · Acero Posts admin" };
+export const metadata: Metadata = { title: "Client · ACERO Posting Tool admin" };
 
 /** Client setup / edit (§8.3). The admin layout has already checked platform-admin access. */
 export default async function ClientPage({ params, searchParams }: PageProps<"/admin/clients/[id]">) {

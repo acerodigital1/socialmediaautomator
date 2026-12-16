@@ -3,7 +3,7 @@ import Link from "next/link";
 import { buildTiles, type PlatformRow } from "@/lib/approver/days";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Clients · Acero Posts admin" };
+export const metadata: Metadata = { title: "Clients · ACERO Posting Tool admin" };
 
 type ClientRow = {
   id: string;
@@ -69,7 +69,7 @@ export default async function AdminHome() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Clients</h1>
-          <p className="text-neutral-600">Every business using Acero Posts.</p>
+          <p className="text-neutral-600">Every business using ACERO Posting Tool.</p>
         </div>
         <Link
           href="/admin/clients/new"

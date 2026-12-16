@@ -3,7 +3,7 @@ import { AdminTools } from "@/components/admin/admin-tools";
 import { env } from "@/lib/env";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
-export const metadata: Metadata = { title: "Test tools · Acero Posts admin" };
+export const metadata: Metadata = { title: "Test tools · ACERO Posting Tool admin" };
 
 /** Admin test tools (§8.3): test push, test post, link to the n8n simulator. */
 export default async function ToolsPage() {

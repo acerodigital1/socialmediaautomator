@@ -5,7 +5,7 @@ import { z } from "zod";
 import { TemplateEditor } from "@/components/admin/template-editor";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Template editor · Acero Posts admin" };
+export const metadata: Metadata = { title: "Template editor · ACERO Posting Tool admin" };
 
 export default async function TemplatePage({
   params,

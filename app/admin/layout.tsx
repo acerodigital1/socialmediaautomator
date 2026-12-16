@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { SignOutButton } from "@/components/sign-out-button";
 import { requireAdmin } from "@/lib/auth/session";
@@ -15,8 +16,9 @@ export default async function AdminLayout({ children }: LayoutProps<"/admin">) {
       <header className="sticky top-0 z-20 border-b border-neutral-200 bg-white">
         <div className="mx-auto flex min-h-14 w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 px-4">
           <div className="flex items-center gap-5">
-            <Link href="/admin" className="font-semibold tracking-tight">
-              Acero Posts <span className="font-normal text-neutral-500">· Admin</span>
+            <Link href="/admin" className="flex items-center gap-2 font-semibold tracking-tight">
+              <Image src="/brand/acero-logo.png" alt="Acero Digital" width={600} height={169} className="h-7 w-auto" />
+              ACERO Posting Tool <span className="font-normal text-neutral-500">· Admin</span>
             </Link>
             <nav aria-label="Admin">
               <ul className="flex gap-1 text-sm">

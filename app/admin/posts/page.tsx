@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 import { timeAgo } from "@/lib/time";
 
-export const metadata: Metadata = { title: "All posts · Acero Posts admin" };
+export const metadata: Metadata = { title: "All posts · ACERO Posting Tool admin" };
 
 const STATUSES = [
   "queued",

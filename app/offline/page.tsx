@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Offline · Acero Posts" };
+export const metadata: Metadata = { title: "Offline · ACERO Posting Tool" };
 export const dynamic = "force-static";
 
 /** Shown by the service worker when a page can't load without a connection. */

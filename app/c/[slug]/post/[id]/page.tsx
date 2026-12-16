@@ -10,7 +10,7 @@ import { clientAppMetadata } from "@/lib/pwa/metadata";
 
 export async function generateMetadata({ params }: PageProps<"/c/[slug]/post/[id]">): Promise<Metadata> {
   const { slug } = await params;
-  return { title: "Post", ...clientAppMetadata(slug, await clientName(slug), "approver") };
+  return { title: `Post · ${await clientName(slug)}`, ...clientAppMetadata(slug, "approver") };
 }
 
 /** Single post review (§8.2): the push-notification deep link target, with version history. */

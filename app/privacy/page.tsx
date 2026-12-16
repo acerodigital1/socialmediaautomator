@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-export const metadata: Metadata = { title: "Privacy policy · Acero Posts" };
+export const metadata: Metadata = { title: "Privacy policy · ACERO Posting Tool" };
 export const dynamic = "force-static";
 
 const CONTACT = "team1@acerodigital.ai";
@@ -14,12 +14,12 @@ export default function Privacy() {
   return (
     <main className="mx-auto max-w-2xl px-5 py-10 text-neutral-800">
       <h1 className="text-3xl font-bold text-neutral-900">Privacy policy</h1>
-      <p className="mt-1 text-sm text-neutral-500">Acero Posts, by Acero Digital · Last updated {UPDATED}</p>
+      <p className="mt-1 text-sm text-neutral-500">ACERO Posting Tool, by Acero Digital · Last updated {UPDATED}</p>
 
       <div className="mt-6 space-y-6 leading-relaxed [&_h2]:text-xl [&_h2]:font-bold [&_h2]:text-neutral-900 [&_li]:ml-5 [&_li]:list-disc">
         <section className="space-y-2">
           <p>
-            Acero Posts is a tool Acero Digital runs for its business clients. A client&apos;s technicians
+            ACERO Posting Tool is a tool Acero Digital runs for its business clients. A client&apos;s technicians
             upload photos of finished jobs; the app writes and designs a social media post; someone at the
             business approves it; and the app publishes it to the business&apos;s own Facebook Page and
             Instagram account. This page explains what information the app handles and how.
@@ -80,7 +80,7 @@ export default function Privacy() {
         <section className="space-y-2">
           <h2>How long we keep it</h2>
           <p>
-            For as long as the business uses Acero Posts. When a business stops using the service, or asks us
+            For as long as the business uses ACERO Posting Tool. When a business stops using the service, or asks us
             to, we delete its photos, posts, team members and tokens. Posts already published to Facebook or
             Instagram stay on those platforms until the business deletes them there.
           </p>
@@ -100,7 +100,7 @@ export default function Privacy() {
             </li>
             <li>
               A business can also disconnect Facebook and Instagram at any time: in Meta Business Settings,
-              remove the Acero Posts app or its system user from the Page. That stops all access immediately.
+              remove the ACERO Posting Tool app or its system user from the Page. That stops all access immediately.
             </li>
           </ul>
         </section>

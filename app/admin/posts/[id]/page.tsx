@@ -5,7 +5,7 @@ import { z } from "zod";
 import { PostAdminActions } from "@/components/admin/post-admin-actions";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
-export const metadata: Metadata = { title: "Post · Acero Posts admin" };
+export const metadata: Metadata = { title: "Post · ACERO Posting Tool admin" };
 
 type Post = {
   id: string;

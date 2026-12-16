@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NewClientForm } from "@/components/admin/new-client-form";
 
-export const metadata: Metadata = { title: "New client · Acero Posts admin" };
+export const metadata: Metadata = { title: "New client · ACERO Posting Tool admin" };
 
 export default function NewClientPage() {
   return (

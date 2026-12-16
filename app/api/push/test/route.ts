@@ -41,7 +41,7 @@ export async function POST(request: Request) {
 
   const results = await sendToSubscriptions(subs, {
     title: "Notifications are on",
-    body: "This is a test from Acero Posts. You'll get alerts like this one.",
+    body: "This is a test from ACERO Posting Tool. You'll get alerts like this one.",
     url: body.data.url ?? "/",
     tag: "test",
   });

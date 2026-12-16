@@ -15,39 +15,33 @@ export type WebManifest = {
   icons: { src: string; sizes: string; type: string; purpose?: string }[];
 };
 
+export const APP_NAME = "ACERO Posting Tool";
+export const THEME_COLOR = "#011189";
+
 export const GENERIC_ICONS: WebManifest["icons"] = [
   { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
   { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
   { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
 ];
 
-/** Per-client manifest (§10, DECISIONS D3): the client's name and logo, opening at the right view. */
+/**
+ * Per-client manifest (§10): opens at the client's approver or tech view. Every install is branded
+ * "ACERO Posting Tool" with the Acero icon (DECISIONS D86); the client's name shows inside the app.
+ */
 export async function clientManifest(slug: string, kind: "approver" | "tech"): Promise<WebManifest | null> {
   if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(slug)) return null;
   const { data } = await createSupabaseServiceClient()
     .from("clients")
-    .select("name, active, brand_primary, logo_path")
+    .select("name, active")
     .eq("slug", slug)
-    .maybeSingle<{ name: string; active: boolean; brand_primary: string; logo_path: string | null }>();
+    .maybeSingle<{ name: string; active: boolean }>();
   if (!data?.active) return null;
 
   const start = kind === "approver" ? `/c/${slug}` : `/t/${slug}`;
-  const icons = data.logo_path
-    ? [
-        { src: `/api/public/icon/${slug}?size=192`, sizes: "192x192", type: "image/png" },
-        { src: `/api/public/icon/${slug}?size=512`, sizes: "512x512", type: "image/png" },
-        {
-          src: `/api/public/icon/${slug}?size=512&maskable=1`,
-          sizes: "512x512",
-          type: "image/png",
-          purpose: "maskable",
-        },
-      ]
-    : GENERIC_ICONS;
   return {
     id: start,
-    name: kind === "approver" ? `${data.name} Posts` : `${data.name} Upload`,
-    short_name: kind === "approver" ? data.name : `${data.name} Upload`,
+    name: APP_NAME,
+    short_name: APP_NAME,
     description:
       kind === "approver"
         ? `Review and approve ${data.name}'s social posts.`
@@ -57,9 +51,9 @@ export async function clientManifest(slug: string, kind: "approver" | "tech"): P
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    theme_color: data.brand_primary,
+    theme_color: THEME_COLOR,
     background_color: "#ffffff",
-    icons,
+    icons: GENERIC_ICONS,
   };
 }
 

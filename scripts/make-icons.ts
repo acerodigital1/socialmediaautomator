@@ -1,37 +1,87 @@
 /**
- * Generates the generic "Acero Posts" app icons into public/icons (run once; output is committed).
- *   npx tsx scripts/make-icons.ts
- * Shapes only (no text), so no fonts are involved.
+ * Generates the "ACERO Posting Tool" app icons and in-app logo from the Acero Digital artwork
+ * (run once; output is committed):
+ *   npx tsx scripts/make-icons.ts "Acero Logo.png" "Acero Logo White.png"
+ * - Square logo (blue background, yellow "A" mark centred) -> home-screen icons, favicon, notification badge.
+ * - Wide logo on white -> public/brand/acero-logo.png for the login page and admin header.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
 
-const mark = (size: number, pad: number) => {
-  const s = size;
-  const inner = s - pad * 2;
-  const u = inner / 100; // design units
-  const x = (v: number) => pad + v * u;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}" viewBox="0 0 ${s} ${s}">
-  <rect width="${s}" height="${s}" fill="#111111"/>
-  <rect x="${x(14)}" y="${x(8)}" width="${72 * u}" height="${84 * u}" rx="${8 * u}" fill="#ffffff"/>
-  <rect x="${x(22)}" y="${x(16)}" width="${56 * u}" height="${44 * u}" rx="${4 * u}" fill="#e00018"/>
-  <path d="M ${x(30)} ${x(74)} L ${x(42)} ${x(85)} L ${x(70)} ${x(66)}" stroke="#16a34a" stroke-width="${8 * u}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>`;
-};
+const [square = "Acero Logo.png", wide = "Acero Logo White.png"] = process.argv.slice(2);
 
-async function png(size: number, pad: number, file: string) {
-  writeFileSync(file, await sharp(Buffer.from(mark(size, pad))).png().toBuffer());
+/** Centre crop of the square artwork; `fraction` of its width is kept (smaller = bigger mark). */
+async function centred(fraction: number, size: number): Promise<Buffer> {
+  const meta = await sharp(square).metadata();
+  const w = meta.width!;
+  const side = Math.round(w * fraction);
+  const off = Math.round((w - side) / 2);
+  return sharp(square)
+    .extract({ left: off, top: off, width: side, height: side })
+    .resize(size, size)
+    .png()
+    .toBuffer();
+}
+
+/** PNG wrapped in a one-image .ico container (Windows/browsers accept PNG-in-ICO). */
+function ico(png: Buffer, size: number): Buffer {
+  const head = Buffer.alloc(22);
+  head.writeUInt16LE(0, 0); // reserved
+  head.writeUInt16LE(1, 2); // type: icon
+  head.writeUInt16LE(1, 4); // count
+  head.writeUInt8(size >= 256 ? 0 : size, 6);
+  head.writeUInt8(size >= 256 ? 0 : size, 7);
+  head.writeUInt8(0, 8); // palette
+  head.writeUInt8(0, 9); // reserved
+  head.writeUInt16LE(1, 10); // planes
+  head.writeUInt16LE(32, 12); // bpp
+  head.writeUInt32LE(png.length, 14);
+  head.writeUInt32LE(22, 18); // offset
+  return Buffer.concat([head, png]);
+}
+
+/** Monochrome badge for Android notifications: the yellow mark as white, everything else transparent. */
+async function badge(size: number): Promise<Buffer> {
+  const crop = await centred(0.5, size * 4);
+  const { data, info } = await sharp(crop).raw().toBuffer({ resolveWithObject: true });
+  const out = Buffer.alloc(info.width * info.height * 4);
+  for (let i = 0, j = 0; i < data.length; i += info.channels, j += 4) {
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+    const yellow = r > 180 && g > 120 && b < 140;
+    out[j] = out[j + 1] = out[j + 2] = 255;
+    out[j + 3] = yellow ? 255 : 0;
+  }
+  return sharp(out, { raw: { width: info.width, height: info.height, channels: 4 } })
+    .resize(size, size)
+    .png()
+    .toBuffer();
+}
+
+async function write(file: string, buf: Buffer | Promise<Buffer>) {
+  writeFileSync(file, await buf);
   console.log("wrote", file);
 }
 
 async function main() {
   mkdirSync("public/icons", { recursive: true });
-  await png(192, 20, "public/icons/icon-192.png");
-  await png(512, 52, "public/icons/icon-512.png");
-  // Maskable: content inside the central 80% safe zone.
-  await png(512, 110, "public/icons/maskable-512.png");
-  await png(180, 18, "public/icons/apple-touch-icon.png");
-  // badge-96.png (monochrome white tick for Android notifications) is drawn separately.
+  mkdirSync("public/brand", { recursive: true });
+  // Regular icons: crop in so the mark fills ~60% of the tile.
+  await write("public/icons/icon-192.png", centred(0.72, 192));
+  await write("public/icons/icon-512.png", centred(0.72, 512));
+  await write("public/icons/apple-touch-icon.png", centred(0.72, 180));
+  // Maskable: the mark must sit inside the central 80% circle, so keep more margin.
+  await write("public/icons/maskable-512.png", centred(0.9, 512));
+  await write("public/icons/badge-96.png", badge(96));
+  // The .ico decoder used by Next needs RGBA.
+  await write("app/favicon.ico", ico(await sharp(await centred(0.72, 48)).ensureAlpha().png().toBuffer(), 48));
+  // In-app logo: trim the white margins, 600px wide.
+  await write(
+    "public/brand/acero-logo.png",
+    sharp(await sharp(wide).trim({ threshold: 20 }).toBuffer())
+      .resize({ width: 600 })
+      .png()
+      .toBuffer(),
+  );
 }
 
 main();
