@@ -5,6 +5,7 @@ import { parseBody } from "@/lib/api/validate";
 import { requireAdminApi } from "@/lib/auth/api";
 import { PostAction } from "@/lib/contracts/admin-clients";
 import { sendEvent } from "@/lib/n8n/client";
+import { storeOwnDesign } from "@/lib/pipeline/own-design";
 import { PipelineError, renderPost } from "@/lib/pipeline/render-post";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
@@ -29,15 +30,26 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
   const db = createSupabaseServiceClient();
   const { data: post } = await db
     .from("posts")
-    .select("id, client_id")
+    .select("id, client_id, source, design_url")
     .eq("id", id.data)
-    .maybeSingle<{ id: string; client_id: string }>();
+    .maybeSingle<{ id: string; client_id: string; source: "ai" | "own"; design_url: string | null }>();
   if (!post) return jsonError(404, "post_not_found", "Unknown post.");
   const actor = `user:${auth.user.id}`;
   const fail = (message: string) => {
     const code = message.split(":")[0];
     return jsonError(code === "invalid_state" ? 409 : 500, code || "action_failed", message);
   };
+
+  // The technician's own design (D88) has no AI step to redo: only a failed publish can be retried.
+  const ownNoAi =
+    post.source === "own" &&
+    (body.data.action === "requeue" || (body.data.action === "retry" && !post.design_url));
+  if (ownNoAi)
+    return jsonError(
+      409,
+      "own_design",
+      "This is the technician's own design, so there's no AI step to redo. Ask them to send it again.",
+    );
 
   switch (body.data.action) {
     case "retry": {
@@ -69,7 +81,8 @@ export async function POST(request: Request, { params }: RouteContext<"/api/admi
     }
     case "rerender": {
       try {
-        const result = await renderPost(post.id, { actor });
+        const result =
+          post.source === "own" ? await storeOwnDesign(post.id, actor) : await renderPost(post.id, { actor });
         return NextResponse.json({ ok: true, result });
       } catch (err) {
         if (err instanceof PipelineError) return jsonError(err.status, err.code, err.message);

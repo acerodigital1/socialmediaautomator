@@ -15,13 +15,14 @@ type ClientRow = {
   logo_path: string | null;
   services: { label: string; short: string }[];
   cities: string[];
+  base_hashtags: string[] | null;
 };
 
 async function loadClient(slug: string): Promise<ClientRow | null> {
   if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(slug)) return null;
   const { data } = await createSupabaseServiceClient()
     .from("clients")
-    .select("id, slug, name, active, brand_primary, brand_secondary, logo_path, services, cities")
+    .select("id, slug, name, active, brand_primary, brand_secondary, logo_path, services, cities, base_hashtags")
     .eq("slug", slug)
     .maybeSingle<ClientRow>();
   return data?.active ? data : null;
@@ -63,6 +64,7 @@ export default async function TechPage({ params }: PageProps<"/t/[slug]">) {
     logoUrl: client.logo_path ? `/api/public/logo/${client.slug}` : null,
     services: client.services ?? [],
     cities: client.cities ?? [],
+    baseHashtags: client.base_hashtags ?? [],
   };
 
   return <TechApp client={props} techs={techs.data ?? []} sessionTech={session?.tech ?? null} />;

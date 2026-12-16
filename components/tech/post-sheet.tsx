@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { TechPost } from "@/lib/contracts/tech";
-import { preparePhoto, validatePhoto } from "@/lib/tech/image";
+import { DESIGN_JPEG_QUALITY, preparePhoto, validatePhoto } from "@/lib/tech/image";
 import { timeAgo } from "@/lib/time";
 import type { TechClient } from "./tech-app";
 
@@ -46,6 +46,7 @@ export function PostSheet({
   onFixed: () => void;
 }) {
   const editable = post.status === "needs_fix";
+  const own = post.source === "own";
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [caption, setCaption] = useState(post.caption ?? "");
@@ -74,7 +75,7 @@ export function PostSheet({
       let photo_path: string | undefined;
       if (file) {
         setBusy("Preparing the photo…");
-        const prepared = await preparePhoto(file);
+        const prepared = await preparePhoto(file, own ? { quality: DESIGN_JPEG_QUALITY } : {});
         setBusy("Uploading the photo…");
         const signed = await postJson<{ path: string; signedUrl: string }>("/api/tech/upload-url", {
           content_type: prepared.contentType,
@@ -164,7 +165,7 @@ export function PostSheet({
             )}
             {preview && (
               <span className="absolute left-2 top-2 rounded-full bg-black/70 px-2.5 py-1 text-xs font-semibold text-white">
-                New photo: goes into the same design
+                {own ? "New design: posted as it is" : "New photo: goes into the same design"}
               </span>
             )}
           </div>
@@ -177,7 +178,13 @@ export function PostSheet({
                 disabled={!!busy}
                 className="min-h-11 rounded-xl border-2 border-neutral-300 px-4 font-semibold hover:border-neutral-500"
               >
-                {file ? "Choose a different photo" : "Replace the photo"}
+                {file
+                  ? own
+                    ? "Choose a different design"
+                    : "Choose a different photo"
+                  : own
+                    ? "Replace the design"
+                    : "Replace the photo"}
               </button>
               {file && (
                 <button
@@ -236,7 +243,9 @@ export function PostSheet({
                 />
               </label>
               <p className="text-xs text-neutral-500">
-                The layout and hashtags stay the same. You can change the photo and the caption.
+                {own
+                  ? "You can replace your design and change the caption. The hashtags stay the same."
+                  : "The layout and hashtags stay the same. You can change the photo and the caption."}
               </p>
               {error && (
                 <p role="alert" className="text-sm text-red-800">

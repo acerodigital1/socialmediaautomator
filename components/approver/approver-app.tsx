@@ -432,6 +432,7 @@ export function ApproverApp(props: {
         open={!!rejecting}
         finalVersion={!!rejecting && rejecting.attempt >= client.max_attempts}
         techName={rejecting?.tech_name ?? null}
+        ownDesign={rejecting?.source === "own"}
         onCancel={() => setRejecting(null)}
         onConfirm={confirmReject}
       />

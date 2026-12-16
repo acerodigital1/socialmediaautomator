@@ -184,6 +184,7 @@ export class UploadQueue {
     entries: { blob: Blob; contentType: QueueItem["contentType"]; fileName: string }[],
     serviceLabel: string,
     city: string,
+    own?: { caption: string; hashtags: string },
   ): Promise<void> {
     const now = Date.now();
     const created = entries.map((e, n) => ({
@@ -195,6 +196,7 @@ export class UploadQueue {
       bytes: e.blob.size,
       serviceLabel,
       city,
+      own,
       fileName: e.fileName,
       status: "waiting" as const,
       attempts: 0,
@@ -288,6 +290,9 @@ export class UploadQueue {
         photo_path: item.photoPath,
         service_label: item.serviceLabel,
         city: item.city,
+        ...(item.own
+          ? { mode: "own", caption: item.own.caption, hashtags: item.own.hashtags || undefined }
+          : {}),
       });
       this.items = this.items.filter((i) => i.id !== item.id);
       delete this.progress[item.id];

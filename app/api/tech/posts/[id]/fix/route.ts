@@ -4,6 +4,7 @@ import { rateLimit } from "@/lib/api/rate-limit";
 import { jsonError } from "@/lib/api/respond";
 import { getTechSession } from "@/lib/auth/tech-session";
 import { FixRequest } from "@/lib/contracts/tech";
+import { storeOwnDesign } from "@/lib/pipeline/own-design";
 import { PipelineError, renderPost } from "@/lib/pipeline/render-post";
 import { notifyClient } from "@/lib/push/notify";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
@@ -54,7 +55,7 @@ export async function POST(request: Request, { params }: RouteContext<"/api/tech
       p_caption: caption ?? null,
       p_note: note ?? null,
     })
-    .single<{ id: string; client_id: string; status: string }>();
+    .single<{ id: string; client_id: string; status: string; source: "ai" | "own" }>();
   if (error || !data) {
     const code = error?.message.split(":")[0];
     if (code === "forbidden") return jsonError(403, "forbidden", "That post isn't yours.");
@@ -67,9 +68,10 @@ export async function POST(request: Request, { params }: RouteContext<"/api/tech
   }
 
   if (data.status === "generating") {
-    // New photo: same layout, same copy, new design.
+    // New photo: same layout, same copy, new design. An own design (D88) is used as it is.
     try {
-      await renderPost(data.id, { actor });
+      if (data.source === "own") await storeOwnDesign(data.id, actor);
+      else await renderPost(data.id, { actor });
       const pending = await db.rpc("mark_pending", { p_post: data.id, p_actor: actor });
       if (pending.error) throw new Error(pending.error.message);
     } catch (err) {

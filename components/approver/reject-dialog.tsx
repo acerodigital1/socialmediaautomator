@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 export type RejectTarget = "redesign" | "tech";
 
-const CHIPS: Record<RejectTarget, string[]> = {
+const CHIPS: Record<RejectTarget | "own", string[]> = {
+  own: ["Typo in the caption", "Change the image", "Wrong phone number", "Wrong city"],
   redesign: ["Different headline", "Too salesy", "Typo"],
   tech: ["Retake the photo", "Photo is blurry", "Wrong service", "Wrong city"],
 };
@@ -18,6 +19,7 @@ export function RejectDialog({
   open,
   finalVersion,
   techName,
+  ownDesign = false,
   onCancel,
   onConfirm,
 }: {
@@ -25,6 +27,8 @@ export function RejectDialog({
   finalVersion: boolean;
   /** The technician who took the photo; null hides the "send back" choice. */
   techName?: string | null;
+  /** The technician's own design (D88): it can only go back to them, never to an AI redesign. */
+  ownDesign?: boolean;
   onCancel: () => void;
   onConfirm: (note: string | null, target: RejectTarget) => void;
 }) {
@@ -37,11 +41,11 @@ export function RejectDialog({
     if (open) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setNote("");
-      setTarget("redesign");
+      setTarget(ownDesign ? "tech" : "redesign");
       setMissingNote(false);
       setTimeout(() => ref.current?.focus(), 30);
     }
-  }, [open]);
+  }, [open, ownDesign]);
 
   if (!open) return null;
 
@@ -103,7 +107,13 @@ export function RejectDialog({
           What&apos;s wrong with this post?
         </h2>
 
-        {canSendBack && (
+        {ownDesign && (
+          <p className="text-sm text-neutral-600">
+            This is {who}&apos;s own design, so it goes back to {techName ? "them" : "the technician"} to fix.
+            Tell them what to change.
+          </p>
+        )}
+        {!ownDesign && canSendBack && (
           <div role="radiogroup" aria-label="What's wrong" className="space-y-2">
             {option(
               "redesign",
@@ -119,7 +129,7 @@ export function RejectDialog({
             )}
           </div>
         )}
-        {!canSendBack && (
+        {!ownDesign && !canSendBack && (
           <p className="text-sm text-neutral-600">
             {finalVersion
               ? "This is the last version. Rejecting it scraps the post, and the next photo in the queue starts."
@@ -156,7 +166,11 @@ export function RejectDialog({
               missingNote ? "border-red-600" : "border-neutral-300"
             }`}
             placeholder={
-              target === "tech" ? "e.g. Photo is dark, retake it in daylight" : "e.g. Mention it was same-day"
+              ownDesign
+                ? "e.g. The phone number on the image is wrong"
+                : target === "tech"
+                  ? "e.g. Photo is dark, retake it in daylight"
+                  : "e.g. Mention it was same-day"
             }
           />
           {missingNote && (
@@ -165,7 +179,7 @@ export function RejectDialog({
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            {CHIPS[target].map((c) => (
+            {CHIPS[ownDesign ? "own" : target].map((c) => (
               <button
                 key={c}
                 type="button"

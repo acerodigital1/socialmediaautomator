@@ -13,6 +13,8 @@ export type QueueItem = {
   bytes: number;
   serviceLabel: string;
   city: string;
+  /** Set for the technician's own design (D88): their caption and extra hashtags. */
+  own?: { caption: string; hashtags: string };
   fileName: string;
   status: QueueStatus;
   attempts: number;

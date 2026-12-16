@@ -366,3 +366,13 @@ Names come from the reply, then this client's `members`, then the names stored i
 - **No lock-out on deploy:** the migration copies the old team PIN hash to every existing technician (`from_team_pin = true`). Same hash, so open sessions stay valid and everyone logs in with the PIN they know until the office sets their own. Admin shows "Old team PIN: set their own" until then.
 - **Admin → Team:** add a technician with name + PIN; per technician "Set PIN" / "Change PIN" (`POST /api/admin/techs/:id/pin`). Changing a PIN logs out only that technician (the session's PIN fingerprint is now per technician). The checklist item is "Every technician has their own PIN".
 - **Login:** "Pick your name, then enter your PIN." A technician with no PIN is told to ask the office. bcrypt always runs (against a dummy hash for unknown techs), so timing doesn't reveal names.
+
+## Two ways to make a post
+
+**D88: The technician chooses "Photo: AI makes the post" or "My own design" (requested by Deepak).**
+- **AI (as before):** job photos + service + city → n8n writes the copy, the template makes the design.
+- **Own design:** one finished post image + service + city + the technician's caption (and optional extra hashtags; the client's base hashtags are always added, deduped, max 30). `POST /api/tech/posts` with `mode: "own"` → `create_own_post` (migration 000013, `posts.source = 'own'`) creates it in `generating` with the copy, the app stores the design and calls `mark_pending`; approvers get "New post ready". No n8n run and no AI. Service and city are still asked so lists, badges and history work the same.
+- **Design preparation:** EXIF rotation, transparency → white, white bars if taller than 4:5 or wider than 1.91:1 (Instagram's limits; nothing is cropped so text at the edges stays), 1080px-wide JPEG at `designs/<slug>/<post_id>-own[-f<n>].jpg`. The phone uploads designs at JPEG quality 0.95 (photos stay at 0.85).
+- **Approval:** the same screens, marked "Technician's own design" (no "Version x of y"). Rejecting can only **send it back to the technician** (FIX, note required); `decide_post` refuses REJECT for own designs. In the fix panel the technician can replace the design (used as it is, no template) and/or edit the caption.
+- **Guards:** the n8n generate/record steps ignore own designs; admin Retry/Requeue are refused for an own design that failed before publishing (ask the technician to send it again); Re-render re-processes the uploaded design.
+- **Limits:** own designs that are pending count toward `max_pending` like any other post; the daily post limit applies as usual. The technician's choice of mode is remembered on the phone.

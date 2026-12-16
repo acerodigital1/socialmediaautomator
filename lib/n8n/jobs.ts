@@ -62,6 +62,7 @@ type PostRow = {
   design_url: string | null;
   publish_started_at: string | null;
   scheduled_for: string | null;
+  source?: "ai" | "own";
 };
 type ClientRow = {
   id: string;
@@ -84,7 +85,7 @@ type ClientRow = {
 const CLIENT_COLS =
   "id, name, active, timezone, phone_display, website, brand_voice, seo_keywords, base_hashtags, post_to_fb, post_to_ig, gbp_enabled, reminder_hours, amber_days, red_days, nudge_audience";
 const POST_COLS =
-  "id, client_id, status, attempt, photo_path, service_label, service_short, city, reject_note, history, caption, hashtags, alt_text, design_url, publish_started_at, scheduled_for";
+  "id, client_id, status, attempt, photo_path, service_label, service_short, city, reject_note, history, caption, hashtags, alt_text, design_url, publish_started_at, scheduled_for, source";
 
 async function loadPost(id: string): Promise<PostRow | null> {
   const { data } = await db().from("posts").select(POST_COLS).eq("id", id).maybeSingle<PostRow>();
@@ -125,7 +126,8 @@ function copyContext(post: PostRow, client: ClientRow): CopyContext {
 /** A generate job for a post in "generating" (null if it isn't, or its photo is gone). */
 export async function generateJob(postId: string): Promise<GenerateJob | null> {
   const post = await loadPost(postId);
-  if (!post || post.status !== "generating") return null;
+  // The technician's own design never goes to the AI (D88).
+  if (!post || post.status !== "generating" || post.source === "own") return null;
   const client = await loadClient(post.client_id);
   const signed = await db()
     .storage.from("uploads")
@@ -411,6 +413,7 @@ export async function recordGenerated(
   const post = await loadPost(postId);
   if (!post) throw new PipelineError(404, "post_not_found", "No post with that id.");
   if (post.status !== "generating") return { status: post.status, message: "Already handled." };
+  if (post.source === "own") return { status: post.status, message: "The technician's own design: no AI." };
   const client = await loadClient(post.client_id);
 
   const fail = async (message: string) => {

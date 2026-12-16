@@ -37,14 +37,25 @@ export const UploadUrlResponse = z.object({
   token: z.string().min(1),
 });
 
-/** POST /api/tech/posts */
+/** The technician's own caption + extra hashtags must fit Instagram's 2,200 characters with the base tags. */
+export const OWN_CAPTION_MAX = 1900;
+export const OWN_HASHTAGS_MAX = 250;
+
+/**
+ * POST /api/tech/posts. mode "ai" (default): the photo goes to the AI and the template.
+ * mode "own": photo_path is the technician's finished design, with their caption (D88).
+ */
 export const CreatePostRequest = z
   .object({
     photo_path: PhotoPath,
     service_label: z.string().trim().min(1).max(120),
     city: z.string().trim().min(1).max(120),
+    mode: z.enum(["ai", "own"]).default("ai"),
+    caption: z.string().trim().max(OWN_CAPTION_MAX, "The caption is too long.").optional(),
+    hashtags: z.string().trim().max(OWN_HASHTAGS_MAX, "Too many hashtags.").optional(),
   })
-  .strict();
+  .strict()
+  .refine((v) => v.mode === "ai" || !!v.caption, { message: "Write a caption for your design." });
 
 /**
  * POST /api/tech/posts/:id/fix: the technician's edit of a post sent back to them. A new photo
@@ -88,6 +99,8 @@ export const TechPost = z.object({
   headline: z.string().nullable().optional(),
   caption: z.string().nullable().optional(),
   hashtags: z.string().nullable().optional(),
+  /** "own" = the technician's own design and caption (D88). */
+  source: z.enum(["ai", "own"]).optional(),
 });
 export type TechPost = z.infer<typeof TechPost>;
 

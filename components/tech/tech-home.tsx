@@ -1,7 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { MAX_FILES, preparePhoto, validatePhoto, type PreparedPhoto } from "@/lib/tech/image";
+import { OWN_CAPTION_MAX, OWN_HASHTAGS_MAX } from "@/lib/contracts/tech";
+import {
+  DESIGN_JPEG_QUALITY,
+  MAX_FILES,
+  preparePhoto,
+  validatePhoto,
+  type PreparedPhoto,
+} from "@/lib/tech/image";
 import { getUploadQueue, type QueueSnapshot } from "@/lib/tech/queue";
 import { NotificationCard } from "@/components/pwa/notification-card";
 import { MyUploads } from "./my-uploads";
@@ -18,6 +25,10 @@ type Picked = {
 };
 
 const lastCityKey = (slug: string) => `acero:last-city:${slug}`;
+const modeKey = (slug: string) => `acero:mode:${slug}`;
+
+/** "ai": photo → AI copy + template. "own": the technician's finished design + caption (D88). */
+type Mode = "ai" | "own";
 const EMPTY: QueueSnapshot = { items: [], progress: {}, online: true, authExpired: false, lastSent: 0 };
 
 /** Capability check (§8.1: by capability, not user agent): a touch device with a camera. */
@@ -45,6 +56,9 @@ export function TechHome({
 }) {
   const queue = getUploadQueue(client.slug);
   const snapshot = useSyncExternalStore(queue.subscribe, queue.getSnapshot, () => EMPTY);
+  const [mode, setMode] = useState<Mode>("ai");
+  const [caption, setCaption] = useState("");
+  const [extraTags, setExtraTags] = useState("");
   const [picked, setPicked] = useState<Picked[]>([]);
   const [service, setService] = useState<string>("");
   const [city, setCity] = useState<string>("");
@@ -55,6 +69,23 @@ export function TechHome({
   const cameraRef = useRef<HTMLInputElement>(null);
   const pickedRef = useRef<Picked[]>([]);
   pickedRef.current = picked;
+  const modeRef = useRef<Mode>("ai");
+  modeRef.current = mode;
+  const maxFiles = mode === "own" ? 1 : MAX_FILES;
+
+  useEffect(() => {
+    const saved = localStorage.getItem(modeKey(client.slug));
+    if (saved === "own" || saved === "ai") setMode(saved);
+  }, [client.slug]);
+
+  function switchMode(next: Mode) {
+    if (next === mode) return;
+    pickedRef.current.forEach((p) => p.previewUrl && URL.revokeObjectURL(p.previewUrl));
+    setPicked([]);
+    setNotice(null);
+    setMode(next);
+    localStorage.setItem(modeKey(client.slug), next);
+  }
 
   useEffect(() => {
     void queue.start();
@@ -79,16 +110,26 @@ export function TechHome({
   const addFiles = useCallback((files: File[]) => {
     if (files.length === 0) return;
     setNotice(null);
-    const room = MAX_FILES - pickedRef.current.length;
+    const own = modeRef.current === "own";
+    const limit = own ? 1 : MAX_FILES;
+    if (own && pickedRef.current.length > 0) {
+      // One design per post: a new pick replaces the current one.
+      pickedRef.current.forEach((p) => p.previewUrl && URL.revokeObjectURL(p.previewUrl));
+      pickedRef.current = [];
+      setPicked([]);
+    }
+    const room = limit - pickedRef.current.length;
     if (room <= 0) {
-      setNotice({ kind: "error", text: `You can send up to ${MAX_FILES} photos at a time.` });
+      setNotice({ kind: "error", text: `You can send up to ${limit} photos at a time.` });
       return;
     }
     const accepted = files.slice(0, room);
     if (files.length > room) {
       setNotice({
         kind: "error",
-        text: `Only ${MAX_FILES} photos at a time. ${files.length - room} ${files.length - room === 1 ? "was" : "were"} left out.`,
+        text: own
+          ? "One design per post. Only the first one was added."
+          : `Only ${limit} photos at a time. ${files.length - room} ${files.length - room === 1 ? "was" : "were"} left out.`,
       });
     }
     const entries: Picked[] = accepted.map((file) => {
@@ -107,7 +148,7 @@ export function TechHome({
     void (async () => {
       for (const entry of entries.filter((e) => e.state === "preparing")) {
         try {
-          const prepared = await preparePhoto(entry.file);
+          const prepared = await preparePhoto(entry.file, own ? { quality: DESIGN_JPEG_QUALITY } : {});
           const preview = URL.createObjectURL(prepared.blob);
           setPicked((p) =>
             p.map((x) => {
@@ -150,20 +191,30 @@ export function TechHome({
 
   const ready = picked.filter((p) => p.state === "ready");
   const preparing = picked.some((p) => p.state === "preparing");
-  const canSend = ready.length > 0 && !!service && !!city && !preparing;
-  const sendLabel = ready.length > 1 ? `Create ${ready.length} posts` : "Create post";
+  const own = mode === "own";
+  const canSend =
+    ready.length > 0 && !!service && !!city && !preparing && (!own || caption.trim().length > 0);
+  const sendLabel = own
+    ? "Send for approval"
+    : ready.length > 1
+      ? `Create ${ready.length} posts`
+      : "Create post";
 
   async function send() {
     if (!canSend) {
       setNotice({
         kind: "error",
         text: !ready.length
-          ? "Add at least one photo."
+          ? own
+            ? "Add your design."
+            : "Add at least one photo."
           : !service
             ? "Pick the service you did."
             : !city
               ? "Pick the city."
-              : "Wait for the photos to finish preparing.",
+              : own && !caption.trim()
+                ? "Write the caption for your post."
+                : "Wait for the photos to finish preparing.",
       });
       return;
     }
@@ -176,12 +227,19 @@ export function TechHome({
       })),
       service,
       city,
+      own ? { caption: caption.trim(), hashtags: extraTags.trim() } : undefined,
     );
     picked.forEach((p) => p.previewUrl && URL.revokeObjectURL(p.previewUrl));
     setPicked([]);
+    if (own) {
+      setCaption("");
+      setExtraTags("");
+    }
     setNotice({
       kind: "ok",
-      text: `${ready.length === 1 ? "Your photo is" : `${ready.length} photos are`} on the way. You can keep working; they send in the background.`,
+      text: own
+        ? "Your post is on the way to the office for approval."
+        : `${ready.length === 1 ? "Your photo is" : `${ready.length} photos are`} on the way. You can keep working; they send in the background.`,
     });
   }
 
@@ -212,19 +270,62 @@ export function TechHome({
         <NotificationCard slug={client.slug} kind="tech" />
       </div>
 
+      <div
+        role="radiogroup"
+        aria-label="How do you want to make this post?"
+        className="mb-6 grid gap-3 sm:grid-cols-2"
+      >
+        {(
+          [
+            [
+              "ai",
+              "Photo: AI makes the post",
+              "Upload job photos, pick the service and city. The caption and design are made for you.",
+            ],
+            [
+              "own",
+              "My own design",
+              "Upload a finished post image and write the caption yourself. It goes to the office as it is.",
+            ],
+          ] as const
+        ).map(([value, title, detail]) => {
+          const on = mode === value;
+          return (
+            <button
+              key={value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => switchMode(value)}
+              className={`rounded-xl border-2 bg-white p-3 text-left ${on ? "" : "border-neutral-200 hover:border-neutral-400"}`}
+              style={
+                on
+                  ? { borderColor: client.brandPrimary, boxShadow: `0 0 0 1px ${client.brandPrimary}` }
+                  : undefined
+              }
+            >
+              <span className="block text-base font-bold">{title}</span>
+              <span className="mt-0.5 block text-sm text-neutral-600">{detail}</span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
         {/* Photos */}
         <section aria-labelledby="photos-h" className="space-y-3">
           <div className="flex items-baseline justify-between">
             <h2 id="photos-h" className="text-lg font-bold">
-              1. Photos
+              {own ? "1. Your design" : "1. Photos"}
             </h2>
             <span className="text-sm text-neutral-500">
-              {picked.length}/{MAX_FILES}
+              {picked.length}/{maxFiles}
             </span>
           </div>
           <p className="text-sm text-neutral-700">
-            Bright, clear shots of finished work. No faces, house numbers or licence plates.
+            {own
+              ? "The finished post image (JPEG, PNG or WebP). It's posted as it is: no template is added. Square or 4:5 portrait works best."
+              : "Bright, clear shots of finished work. No faces, house numbers or licence plates."}
           </p>
 
           <div className="grid grid-cols-2 gap-3 lg:hidden">
@@ -250,7 +351,12 @@ export function TechHome({
             </button>
           </div>
           <input ref={cameraRef} {...fileInputProps} capture="environment" aria-label="Take photo" />
-          <input ref={galleryRef} {...fileInputProps} multiple aria-label="Upload photos" />
+          <input
+            ref={galleryRef}
+            {...fileInputProps}
+            multiple={!own}
+            aria-label={own ? "Upload your design" : "Upload photos"}
+          />
 
           {/* Desktop drop zone */}
           <div
@@ -271,14 +377,20 @@ export function TechHome({
             }`}
           >
             <UploadIcon className="h-10 w-10 text-neutral-400" />
-            <p className="text-lg font-semibold">Drag photos here</p>
+            <p className="text-lg font-semibold">{own ? "Drag your design here" : "Drag photos here"}</p>
             <p className="text-sm text-neutral-600">
-              or click to choose, or paste with Ctrl+V. Up to {MAX_FILES} photos: JPEG, PNG, HEIC or WebP.
+              {own
+                ? "or click to choose, or paste with Ctrl+V. One image: JPEG, PNG or WebP."
+                : `or click to choose, or paste with Ctrl+V. Up to ${MAX_FILES} photos: JPEG, PNG, HEIC or WebP.`}
             </p>
           </div>
 
           {picked.length > 0 && (
-            <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5">
+            <ul
+              className={
+                own ? "grid max-w-sm grid-cols-1" : "grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-5"
+              }
+            >
               {picked.map((p) => (
                 <li
                   key={p.id}
@@ -286,7 +398,11 @@ export function TechHome({
                 >
                   {p.previewUrl && p.state !== "error" && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.previewUrl} alt={p.file.name} className="h-full w-full object-cover" />
+                    <img
+                      src={p.previewUrl}
+                      alt={p.file.name}
+                      className={`h-full w-full ${own ? "object-contain" : "object-cover"}`}
+                    />
                   )}
                   {p.state === "preparing" && (
                     <span className="absolute inset-x-0 bottom-0 bg-black/60 px-1 py-0.5 text-center text-xs text-white">
@@ -370,6 +486,40 @@ export function TechHome({
               ))}
             </select>
           </section>
+
+          {own && (
+            <section aria-labelledby="caption-h" className="space-y-3">
+              <h2 id="caption-h" className="text-lg font-bold">
+                4. Caption
+              </h2>
+              <textarea
+                aria-labelledby="caption-h"
+                value={caption}
+                onChange={(e) => setCaption(e.target.value)}
+                maxLength={OWN_CAPTION_MAX}
+                rows={6}
+                placeholder="What you did, where, and how to reach us."
+                className="block w-full rounded-xl border-2 border-neutral-300 bg-white p-3 text-base outline-none focus-visible:border-[var(--brand)]"
+              />
+              <p className="text-right text-xs text-neutral-500">
+                {caption.length}/{OWN_CAPTION_MAX}
+              </p>
+              <label htmlFor="extra-tags" className="block font-semibold">
+                Extra hashtags <span className="font-normal text-neutral-500">(optional)</span>
+              </label>
+              <input
+                id="extra-tags"
+                value={extraTags}
+                onChange={(e) => setExtraTags(e.target.value)}
+                maxLength={OWN_HASHTAGS_MAX}
+                placeholder="#waterheater #planotx"
+                className="block h-12 w-full rounded-xl border-2 border-neutral-300 bg-white px-3 text-base outline-none focus-visible:border-[var(--brand)]"
+              />
+              {!!client.baseHashtags?.length && (
+                <p className="text-sm text-neutral-600">Always added: {client.baseHashtags.join(" ")}</p>
+              )}
+            </section>
+          )}
 
           {notice && (
             <p

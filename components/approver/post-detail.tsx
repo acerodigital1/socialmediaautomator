@@ -148,6 +148,7 @@ export function PostDetail({
         open={rejecting}
         finalVersion={post.attempt >= client.max_attempts}
         techName={post.tech_name}
+        ownDesign={post.source === "own"}
         onCancel={() => setRejecting(false)}
         onConfirm={(note, target) => {
           setRejecting(false);

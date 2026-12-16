@@ -39,10 +39,12 @@ export type ApproverPost = {
   /** While status = needs_fix: what the technician was asked to fix, and when. */
   fix_note: string | null;
   fix_requested_at: string | null;
+  /** "own" = the technician's own design and caption, no AI or template (D88). */
+  source: "ai" | "own";
 };
 
 export const POST_COLUMNS =
-  "id, status, service_label, city, tech_name, created_at, attempt, layout, headline, caption, hashtags, alt_text, design_url, history, pending_since, published_at, fb_permalink, ig_permalink, fb_post_id, ig_media_id, error, decided_by, decided_at, scheduled_for, fix_note, fix_requested_at";
+  "id, status, service_label, city, tech_name, created_at, attempt, layout, headline, caption, hashtags, alt_text, design_url, history, pending_since, published_at, fb_permalink, ig_permalink, fb_post_id, ig_media_id, error, decided_by, decided_at, scheduled_for, fix_note, fix_requested_at, source";
 
 export type ApproverClient = {
   id: string;

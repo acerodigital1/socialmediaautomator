@@ -9,6 +9,8 @@ export const MAX_FILES = 10;
 export const MAX_INPUT_BYTES = 15 * 1024 * 1024;
 export const MAX_EDGE = 2048;
 export const JPEG_QUALITY = 0.85;
+/** Finished designs (D88) have text on them, so they're kept sharper. */
+export const DESIGN_JPEG_QUALITY = 0.95;
 
 const ACCEPTED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 const ACCEPTED_EXT = /\.(jpe?g|png|webp|heic|heif)$/i;
@@ -47,7 +49,7 @@ async function heicToJpeg(file: Blob): Promise<Blob> {
   return Array.isArray(out) ? out[0] : out;
 }
 
-function canvasToJpeg(bitmap: ImageBitmap, width: number, height: number): Promise<Blob> {
+function canvasToJpeg(bitmap: ImageBitmap, width: number, height: number, quality: number): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
@@ -60,7 +62,7 @@ function canvasToJpeg(bitmap: ImageBitmap, width: number, height: number): Promi
     canvas.toBlob(
       (b) => (b ? resolve(b) : reject(new Error("Couldn't encode the photo."))),
       "image/jpeg",
-      JPEG_QUALITY,
+      quality,
     ),
   );
 }
@@ -76,7 +78,7 @@ export type PreparedPhoto = {
  * Returns an upload-ready photo. If the browser can't decode a JPEG/PNG/WebP (very rare), the
  * original goes up unchanged; the server re-encodes it during render.
  */
-export async function preparePhoto(file: File): Promise<PreparedPhoto> {
+export async function preparePhoto(file: File, opts: { quality?: number } = {}): Promise<PreparedPhoto> {
   let source: Blob = file;
   let bitmap: ImageBitmap;
   try {
@@ -99,7 +101,7 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
   }
   try {
     const { width, height } = targetSize(bitmap.width, bitmap.height);
-    const blob = await canvasToJpeg(bitmap, width, height);
+    const blob = await canvasToJpeg(bitmap, width, height, opts.quality ?? JPEG_QUALITY);
     return { blob, contentType: "image/jpeg", width, height };
   } finally {
     bitmap.close();

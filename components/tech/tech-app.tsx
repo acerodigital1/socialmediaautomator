@@ -13,6 +13,8 @@ export type TechClient = {
   logoUrl: string | null;
   services: { label: string; short: string }[];
   cities: string[];
+  /** Added automatically to every post (shown on the "own design" form). */
+  baseHashtags?: string[];
 };
 
 export function TechApp(props: {

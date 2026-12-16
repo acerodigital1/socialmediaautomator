@@ -92,9 +92,14 @@ export function PostCard({
               <span>by {post.tech_name}</span>
             </>
           )}
+          {post.source === "own" && (
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-900">
+              Technician&apos;s own design
+            </span>
+          )}
           <span aria-hidden>·</span>
           <span>{timeAgo(post.created_at)}</span>
-          {post.status === "pending_approval" && (
+          {post.status === "pending_approval" && post.source !== "own" && (
             <span className="ml-auto rounded-full bg-neutral-100 px-2 py-0.5 text-xs font-semibold text-neutral-700">
               Version {post.attempt} of {client.max_attempts}
             </span>
