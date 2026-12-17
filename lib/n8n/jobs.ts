@@ -77,6 +77,7 @@ type PostRow = {
 };
 type ClientRow = {
   id: string;
+  business_type: string | null;
   name: string;
   active: boolean;
   timezone: string;
@@ -97,7 +98,7 @@ type ClientRow = {
   nudge_audience: "approvers" | "techs" | "both";
 };
 const CLIENT_COLS =
-  "id, name, active, timezone, phone_display, website, brand_voice, seo_keywords, base_hashtags, post_to_fb, post_to_ig, gbp_enabled, reminder_hours, amber_days, red_days, nudge_audience, caption_instructions, caption_examples, learn_from_approved";
+  "id, name, active, timezone, phone_display, website, brand_voice, seo_keywords, base_hashtags, post_to_fb, post_to_ig, gbp_enabled, reminder_hours, amber_days, red_days, nudge_audience, caption_instructions, caption_examples, learn_from_approved, business_type";
 const POST_COLS =
   "id, client_id, status, attempt, photo_path, service_label, service_short, city, reject_note, history, caption, hashtags, alt_text, design_url, publish_started_at, scheduled_for, source";
 
@@ -121,6 +122,7 @@ async function loadSecrets(clientId: string) {
 function copyContext(post: PostRow, client: ClientRow): CopyContext {
   return {
     clientName: client.name,
+    businessType: client.business_type,
     phone: client.phone_display,
     website: client.website,
     brandVoice: client.brand_voice,

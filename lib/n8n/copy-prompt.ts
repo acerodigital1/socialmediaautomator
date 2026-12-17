@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { audience, businessPhrase } from "@/lib/calendar/plan";
 
 /**
  * The AI copy step (§11.3). The app writes the prompt and checks the answer, so n8n only
@@ -7,6 +8,8 @@ import { z } from "zod";
 
 export type CopyContext = {
   clientName: string;
+  /** What kind of business this is (D92); null = home services. */
+  businessType?: string | null;
   phone: string | null;
   website: string | null;
   brandVoice: string | null;
@@ -45,10 +48,12 @@ export const LIMITS = { headline: 60, caption: 700, alt: 220, hashtags: 15 } as 
 
 export function buildCopyPrompt(c: CopyContext): { system: string; user: string } {
   const system = [
-    `You write social media posts for ${c.clientName}, a local home-services business.`,
+    `You write social media posts for ${c.clientName}, ${businessPhrase(c.businessType)}.`,
     c.calendar
-      ? "This post is from their monthly content calendar: useful advice for homeowners on the topic given, not a job report. You are shown the picture made for it (an illustration, not a photo of their work). Write a post for Facebook and Instagram."
-      : "You are shown a photo of a job their technician just finished. Write a post for Facebook and Instagram.",
+      ? `This post is from their monthly content calendar: useful advice for ${audience(c.businessType)} on the topic given, not a job report. You are shown the picture made for it (an illustration, not a photo of their work). Write a post for Facebook and Instagram.`
+      : c.businessType?.trim()
+        ? "You are shown a photo their team just took at the business. Write a post for Facebook and Instagram."
+        : "You are shown a photo of a job their technician just finished. Write a post for Facebook and Instagram.",
     "",
     "Writing rules:",
     c.rules?.trim() || DEFAULT_CAPTION_RULES,

@@ -2,7 +2,7 @@ import "server-only";
 import { createSupabaseServiceClient } from "@/lib/supabase/service";
 
 const CLIENT_COLUMNS =
-  "id, slug, name, active, timezone, brand_primary, brand_secondary, phone_display, website, logo_path, brand_voice, caption_instructions, caption_examples, learn_from_approved, seo_keywords, base_hashtags, services, cities, post_to_fb, post_to_ig, gbp_enabled, max_pending, max_attempts, reminder_hours, auto_scrap_hours, amber_days, red_days, nudge_audience, show_raw_photo, max_posts_per_day, publish_from_hour, calendar_enabled, calendar_days, calendar_hour, calendar_reminder_hours, competitors, image_instructions, visual_style, visual_style_at, visual_style_sources, template_a, template_b, created_at";
+  "id, slug, name, active, timezone, brand_primary, brand_secondary, phone_display, website, logo_path, business_type, brand_voice, caption_instructions, caption_examples, learn_from_approved, seo_keywords, base_hashtags, services, cities, post_to_fb, post_to_ig, gbp_enabled, max_pending, max_attempts, reminder_hours, auto_scrap_hours, amber_days, red_days, nudge_audience, show_raw_photo, max_posts_per_day, publish_from_hour, calendar_enabled, calendar_days, calendar_hour, calendar_reminder_hours, competitors, image_instructions, visual_style, visual_style_at, visual_style_sources, template_a, template_b, created_at";
 
 export type AdminClientSettings = {
   id: string;
@@ -15,6 +15,7 @@ export type AdminClientSettings = {
   phone_display: string | null;
   website: string | null;
   logo_path: string | null;
+  business_type: string | null;
   brand_voice: string | null;
   caption_instructions: string | null;
   caption_examples: string[];

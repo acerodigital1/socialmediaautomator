@@ -429,6 +429,7 @@ function ServicesSection({ c, patch }: SectionProps) {
 }
 
 function CopySection({ c, patch }: SectionProps) {
+  const [btype, setBtype] = useState(c.business_type ?? "");
   const [voice, setVoice] = useState(c.brand_voice ?? "");
   const [keywords, setKeywords] = useState(c.seo_keywords.join(", "));
   const [hashtags, setHashtags] = useState(c.base_hashtags.join(" "));
@@ -448,6 +449,7 @@ function CopySection({ c, patch }: SectionProps) {
           e.preventDefault();
           void a.run(() =>
             patch({
+              business_type: btype.trim() || null,
               brand_voice: voice.trim() || null,
               seo_keywords: keywords
                 .split(",")
@@ -465,6 +467,20 @@ function CopySection({ c, patch }: SectionProps) {
           );
         }}
       >
+        <Field
+          label="Type of business"
+          htmlFor="cp-btype"
+          hint='How the AI describes this client. Leave empty for "home-services business" (plumbers, restoration and so on).'
+        >
+          <input
+            id="cp-btype"
+            maxLength={120}
+            className={inputClass}
+            value={btype}
+            onChange={(e) => setBtype(e.target.value)}
+            placeholder="self storage and RV, boat & vehicle parking facility"
+          />
+        </Field>
         <Field label="Brand voice" htmlFor="cp-voice">
           <textarea
             id="cp-voice"

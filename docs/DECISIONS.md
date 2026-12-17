@@ -403,3 +403,11 @@ Names come from the reply, then this client's `members`, then the names stored i
 - **Picture instructions (Admin → client → Content calendar → AI pictures):** `clients.image_instructions` (≤1,500 characters, migration 000016); they win over the learned style.
 - **Learned style:** `clients.visual_style` (editable in Admin), refreshed by the daily run when it is older than 28 days (calendar clients), or with "Learn the style again now". The app sends n8n a `style` job: up to 5 recent Instagram pictures (Facebook as a fallback), most-liked first, with dates, likes and caption starts, plus the job photos of the latest approved posts; gpt-4.1 vision writes a style guide (≤900 characters: subjects, framing, light, colours, mood, people, what to avoid), ignoring the template design around the photos. Saved with its sources (`visual_style_sources`) at `POST /api/internal/client/:id/style`.
 - **Approvals:** every new picture prompt includes up to 6 notes approvers left when rejecting AI calendar posts in the last 120 days ("avoid them"); the post's own reject note still goes in for its next version. Approved posts feed the style guide.
+
+**D92: Business type for non-home-services clients (requested by Deepak).**
+
+The AI prompts assumed every client is "a local home-services business" whose technician just finished a job. Self Storage 214 (a self storage and RV/boat/vehicle parking facility) isn't, so clients now have an optional `business_type` (Admin → Caption writing → "Type of business", 3–120 characters; migration 000017).
+
+- Empty keeps the original wording, so existing clients (Anytime Plumbing, Drystate) are unchanged.
+- When set, captions, the calendar planner, AI pictures and style learning describe the client as "a local <type>". Photo posts say "a photo their team just took at the business" instead of a technician's finished job. Calendar advice is aimed at "local customers" instead of homeowners, and AI pictures aren't set in "an ordinary home".
+- Self Storage 214's Canva SVG had two bush fragments baked into its top haze overlay. The haze image was made plain white and its mask smoothed before import.

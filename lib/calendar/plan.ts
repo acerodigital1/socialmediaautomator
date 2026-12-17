@@ -82,8 +82,20 @@ export function calendarSlots(
   return out;
 }
 
+/** "a local home-services business", or the client's own business type (D92). */
+export function businessPhrase(type?: string | null): string {
+  const t = type?.trim().replace(/^(an?|the)\s+/i, "").replace(/^local\s+/i, "");
+  return t ? `a local ${t}` : "a local home-services business";
+}
+
+/** Who the posts are for: homeowners for home services, else the client's customers. */
+export function audience(type?: string | null): string {
+  return type?.trim() ? "local customers" : "homeowners";
+}
+
 export type CalendarContext = {
   clientName: string;
+  businessType?: string | null;
   website: string | null;
   phone: string | null;
   brandVoice: string | null;
@@ -105,18 +117,18 @@ export const KINDS = ["seasonal", "tip", "service", "faq", "trust", "local"] as 
 export function buildCalendarPrompt(c: CalendarContext): { system: string; prompt: string } {
   const n = c.slots.length;
   const system = [
-    `You are the social media planner for ${c.clientName}, a local home-services business. Plan their Facebook and Instagram posts for ${c.month}.`,
+    `You are the social media planner for ${c.clientName}, ${businessPhrase(c.businessType)}. Plan their Facebook and Instagram posts for ${c.month}.`,
     "",
     "First research with web search:",
     `1. The business's own website${c.website ? ` (${c.website})` : ""}: its services, strengths, service area and anything it promises.`,
     c.competitors.length
       ? "2. The competitors listed below: what they post about, and which topics get people's attention."
-      : "2. Similar local home-services businesses: what they post about, and which topics get people's attention.",
-    `3. Seasonal and local issues for ${c.month} in the service area (weather, holidays, events) that matter to homeowners.`,
+      : `2. Similar local businesses (${c.businessType?.trim() || "home services"}): what they post about, and which topics get people's attention.`,
+    `3. Seasonal and local issues for ${c.month} in the service area (weather, holidays, events) that matter to ${audience(c.businessType)}.`,
     "",
     `Then plan exactly ${n} posts, one for each numbered slot.`,
-    "- Mix the kinds: seasonal (timely warnings or advice), tip (maintenance how-to), service (spotlight one of the services), faq (a common question or myth), trust (why choose this business, only using facts from its website), local (the service area).",
-    "- Each post must be useful to a homeowner on its own. No two posts on the same topic, and don't repeat the previous months' topics listed.",
+    `- Mix the kinds: seasonal (timely warnings or advice), tip (${c.businessType?.trim() ? "a practical how-to" : "maintenance how-to"}), service (spotlight one of the services), faq (a common question or myth), trust (why choose this business, only using facts from its website), local (the service area).`,
+    `- Each post must be useful to ${c.businessType?.trim() ? "a local customer" : "a homeowner"} on its own. No two posts on the same topic, and don't repeat the previous months' topics listed.`,
     "- Never invent prices, discounts, offers, awards, reviews, customer names or guarantees the website doesn't state.",
     "- Each post gets an AI-made picture, not a photo of a real job: never plan a post that claims to show a job the business did.",
     "",
@@ -307,6 +319,7 @@ export function colorName(hex: string): string {
 
 export type ImagePromptInput = {
   clientName: string;
+  businessType?: string | null;
   services: string[];
   imageBrief: string | null;
   topic: string;
@@ -327,10 +340,14 @@ export function buildImagePrompt(p: ImagePromptInput): string {
   const colors = (p.brandColors ?? []).filter((c) => /^#?[0-9a-f]{6}$/i.test(c.trim()));
   const lessons = [...new Set((p.lessons ?? []).map((l) => l.trim()).filter(Boolean))].slice(0, 6);
   return [
-    `A realistic, professional photograph for a social media post by ${p.clientName}, a local home-services business (${p.services.slice(0, 4).join(", ") || "home services"}).`,
+    `A realistic, professional photograph for a social media post by ${p.clientName}, ${businessPhrase(p.businessType)} (${p.services.slice(0, 4).join(", ") || "home services"}).`,
     `It illustrates: ${p.topic}.`,
     p.imageBrief ? `Scene: ${p.imageBrief}` : null,
-    p.city ? `Setting: an ordinary home in or around ${p.city}, USA.` : null,
+    p.city
+      ? p.businessType?.trim()
+        ? `Setting: in or around ${p.city}, USA.`
+        : `Setting: an ordinary home in or around ${p.city}, USA.`
+      : null,
     colors.length
       ? `Brand colours: ${colors.map((c) => `${colorName(c)} (${c.startsWith("#") ? c : "#" + c})`).join(" and ")}. Work them into the scene as natural accents (for example a towel, a toolbox, a door, cushions or a work shirt), so the picture matches the business's branding without looking staged.`
       : null,
@@ -363,12 +380,13 @@ export type StyleSource = { url: string; label: string };
 /** The prompt that learns a client's picture style from its own posts (D91). */
 export function buildStylePrompt(p: {
   clientName: string;
+  businessType?: string | null;
   services: string[];
   sources: StyleSource[];
   instructions?: string | null;
 }): string {
   return [
-    `You help ${p.clientName}, a local home-services business (${p.services.slice(0, 6).join(", ") || "home services"}), make AI pictures for its social media posts that look like its own best posts.`,
+    `You help ${p.clientName}, ${businessPhrase(p.businessType)} (${p.services.slice(0, 6).join(", ") || "home services"}), make AI pictures for its social media posts that look like its own best posts.`,
     "",
     `You are shown ${p.sources.length} of its recent posts, in this order:`,
     ...p.sources.map((s, i) => `${i + 1}. ${s.label}`),

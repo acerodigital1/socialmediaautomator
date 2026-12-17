@@ -44,6 +44,7 @@ export const ClientUpdate = z
       .regex(/^brand\/[a-z0-9-]+\/[A-Za-z0-9._\-/]+$/)
       .nullable(),
     brand_voice: trimmed(2000).nullable(),
+    business_type: trimmed(120).min(3).nullable(),
     /** AI caption training (D89). */
     caption_instructions: trimmed(2000).nullable(),
     caption_examples: z.array(trimmed(700).min(1)).max(5, "Up to 5 example captions."),

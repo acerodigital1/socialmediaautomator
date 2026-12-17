@@ -70,6 +70,7 @@ const db = () => createSupabaseServiceClient();
 
 type CalClient = {
   id: string;
+  business_type: string | null;
   slug: string;
   name: string;
   active: boolean;
@@ -95,7 +96,7 @@ type CalClient = {
   visual_style: string | null;
 };
 const CLIENT_COLS =
-  "id, slug, name, active, timezone, phone_display, website, brand_voice, seo_keywords, base_hashtags, services, cities, caption_instructions, caption_examples, learn_from_approved, calendar_enabled, calendar_days, calendar_hour, calendar_reminder_hours, competitors, brand_primary, brand_secondary, image_instructions, visual_style";
+  "id, slug, name, active, timezone, phone_display, website, brand_voice, seo_keywords, base_hashtags, services, cities, caption_instructions, caption_examples, learn_from_approved, calendar_enabled, calendar_days, calendar_hour, calendar_reminder_hours, competitors, brand_primary, brand_secondary, image_instructions, visual_style, business_type";
 
 type CalendarRow = {
   id: string;
@@ -210,6 +211,7 @@ export async function calendarJob(calendarId: string): Promise<CalendarJob | nul
   });
   const { system, prompt } = buildCalendarPrompt({
     clientName: client.name,
+    businessType: client.business_type,
     website: client.website,
     phone: client.phone_display,
     brandVoice: client.brand_voice,
@@ -306,6 +308,7 @@ export async function calendarPostJob(postId: string): Promise<ImageJob | Calend
   if (post.image_attempt !== post.attempt) {
     const prompt = buildImagePrompt({
       clientName: client.name,
+      businessType: client.business_type,
       services: (client.services ?? []).map((s) => s.label),
       imageBrief: item?.image_brief ?? null,
       topic: item?.topic ?? post.service_label,
@@ -349,6 +352,7 @@ export async function calendarPostJob(postId: string): Promise<ImageJob | Calend
   const training = await loadCopyTraining(client, post.id);
   const ctx: CopyContext = {
     clientName: client.name,
+    businessType: client.business_type,
     phone: client.phone_display,
     website: client.website,
     brandVoice: client.brand_voice,
@@ -607,6 +611,7 @@ export async function styleJob(clientId: string): Promise<StyleJob | null> {
     client_id: clientId,
     prompt: buildStylePrompt({
       clientName: client.name,
+      businessType: client.business_type,
       services: (client.services ?? []).map((s) => s.label),
       sources,
       instructions: client.image_instructions,
